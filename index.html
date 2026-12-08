@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Floyd | E-commerce and AI Automation Specialist</title>
+  <meta name="description" content="Floyd, E-commerce and AI Automation Specialist from Bataan, Philippines. Amazon product research, Shopify store builds, AI automation and virtual assistant work.">
+  <meta name="theme-color" content="#05060f">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Loading screen -->
+  <div id="loader">
+    <div class="loader-orb"></div>
+    <p>Loading workspace...</p>
+  </div>
+
+  <!-- 3D scene goes here -->
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <!-- Floating labels over the 3D objects -->
+  <div id="labels"></div>
+
+  <!-- Top menu -->
+  <header class="topbar">
+    <a href="#" class="brand" data-home>Floyd<span>.</span></a>
+    <nav class="menu" aria-label="Main menu">
+      <button data-section="about">About me</button>
+      <button data-section="projects">Projects</button>
+      <button data-section="ecommerce">E-commerce</button>
+      <button data-section="ai">AI Automation</button>
+      <button data-section="va">Virtual Assistant</button>
+      <button data-section="contact">Contact</button>
+    </nav>
+  </header>
+
+  <!-- First screen: name, headline and skills -->
+  <section class="hero" id="hero">
+    <p class="hero-small">Hi, I'm</p>
+    <h1 class="hero-name">Floyd</h1>
+    <p class="hero-title">E-commerce and <span class="grad">AI Automation</span> Specialist</p>
+    <div class="hero-tags">
+      <span>Amazon Research</span><span>Online Arbitrage</span><span>Shopify</span><span>AI Automation</span><span>Virtual Assistant</span>
+    </div>
+  </section>
+
+  <!-- Subtitles while the AI orb talks -->
+  <div id="talk" class="talk" aria-live="polite" aria-hidden="true">
+    <p id="subtitle"></p>
+    <button id="talk-stop" class="talk-stop" aria-label="Stop the voice">&#9632; Stop</button>
+  </div>
+
+  <!-- Section panel (scrolls inside itself) -->
+  <aside id="panel" class="panel" aria-hidden="true" role="dialog">
+    <div class="panel-head">
+      <button class="panel-close" id="panel-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="panel-body">
+
+      <!-- ===================== ABOUT ===================== -->
+      <article class="section" data-section="about">
+        <div class="about-head">
+          <div class="photo">
+            <img src="images/floyd.jpg" alt="Floyd" width="160" height="160">
+          </div>
+          <div>
+            <p class="tag">About</p>
+            <h2>Hi, I'm Floyd</h2>
+          </div>
+        </div>
+        <p>E-commerce and AI Automation Specialist from Bataan, Philippines. I've worked online since 2016 with clients from the US and UK.</p>
+        <p>I speak English and Tagalog, and I work night shift, so I'm online during US and UK hours.</p>
+
+        <ol class="timeline">
+          <li>
+            <span class="when">2016</span>
+            <strong>Online ESL Teacher</strong>
+            <p>Started working online, teaching English.</p>
+          </li>
+          <li>
+            <span class="when">Around 2020</span>
+            <strong>Real Estate Virtual Assistant</strong>
+            <p>Cold calling and collecting data.</p>
+          </li>
+          <li>
+            <span class="when">Then</span>
+            <strong>Market Data Researcher</strong>
+            <p>Collected leads and survey data through cold calls to US respondents.</p>
+          </li>
+          <li>
+            <span class="when">2022 to now</span>
+            <strong>Amazon Product Researcher</strong>
+            <p>Online arbitrage, wholesale and Amazon-to-Amazon (A2A) research for US and UK clients.</p>
+          </li>
+          <li>
+            <span class="when">Also</span>
+            <strong>Shopify and AI Automation</strong>
+            <p>Shopify store builds, and AI tools that automate sourcing and reporting.</p>
+          </li>
+        </ol>
+
+        <ul class="facts">
+          <li><strong>BS IT</strong><span>Information Technology</span></li>
+          <li><strong>2016</strong><span>Working online</span></li>
+          <li><strong>US + UK</strong><span>Clients</span></li>
+        </ul>
+
+        <p class="table-title">Tools I use</p>
+        <div class="chips">
+          <span>Keepa</span><span>SellerAmp</span><span>Jungle Scout</span><span>BuyBotPro</span>
+          <span>Arbisource</span><span>AZInsight</span><span>Seller Central</span><span>Shopify</span>
+          <span>Claude AI</span><span>ChatGPT</span><span>Google Sheets</span><span>Apps Script</span>
+          <span>Canva</span><span>DSers</span><span>Marketplace Maximizer</span><span>SimilarWeb</span>
+          <span>Meta Ad Library</span><span>AliTools</span>
+        </div>
+      </article>
+
+      <!-- ===================== PROJECTS ===================== -->
+      <article class="section" data-section="projects">
+        <p class="tag">Projects</p>
+        <h2>Things I built</h2>
+        <p>Tools I built myself to find profitable products faster.</p>
+
+        <!--
+          TO ADD A NEW PROJECT:
+          copy one whole <div class="project"> ... </div> block below,
+          paste it under the last one, then change the picture, title, text and tags.
+        -->
+        <div class="projects">
+
+          <div class="project">
+            <img class="shot zoomable" src="images/oa-leads.jpg" alt="OA Sourcing System leads sheet" loading="lazy">
+            <h3>OA Sourcing System</h3>
+            <p>An AI-powered online arbitrage sourcing system I built with Claude. It finds suppliers for Amazon products, checks profit and ROI, and logs the good leads to a sheet.</p>
+            <ul class="stats">
+              <li><strong>43,000+</strong><span>deals reviewed in one scan</span></li>
+              <li><strong>13,900+</strong><span>products checked</span></li>
+              <li><strong>330+</strong><span>suppliers covered</span></li>
+            </ul>
+            <div class="chips"><span>Claude AI</span><span>Keepa</span><span>SellerAmp</span><span>Google Sheets</span></div>
+          </div>
+
+          <div class="project">
+            <img class="shot zoomable" src="images/a2a-main.jpg" alt="A2A Flip Scanner main sheet" loading="lazy">
+            <h3>A2A Flip Scanner</h3>
+            <p>A daily Amazon-to-Amazon flip scan. It reads live price and seller data and logs the good flips to a sheet.</p>
+            <div class="chips"><span>Claude AI</span><span>Keepa</span><span>Live offers</span><span>Google Sheets</span></div>
+          </div>
+
+          <div class="project text-only">
+            <span class="p-icon" aria-hidden="true"></span>
+            <h3>Hourly AI Run Agent</h3>
+            <p>A scheduled AI agent that takes turns running my sourcing runs every hour and logs its status to a sheet.</p>
+            <div class="chips"><span>Claude AI</span><span>Scheduled tasks</span><span>Google Sheets</span></div>
+          </div>
+
+          <div class="project text-only">
+            <span class="p-icon" aria-hidden="true"></span>
+            <h3>Storefront Research Runs</h3>
+            <p>AI runs that go through competitor seller storefronts product by product and log profitable leads.</p>
+            <div class="chips"><span>Claude AI</span><span>Keepa</span><span>Google Sheets</span></div>
+          </div>
+
+          <div class="project text-only">
+            <span class="p-icon" aria-hidden="true"></span>
+            <h3>Wholesale Brand Research</h3>
+            <p>Finding wholesale brands and sellers by crawling seller storefronts.</p>
+            <div class="chips"><span>Claude AI</span><span>Storefront crawling</span><span>Google Sheets</span></div>
+          </div>
+
+        </div>
+
+        <!-- Sample leads (to add a row: copy one <tr> ... </tr> line) -->
+        <h3 class="sub">Sample Leads</h3>
+        <p>A few old sample leads from my real sheets.</p>
+
+        <p class="table-title">Online Arbitrage</p>
+        <div class="table-wrap">
+          <table class="leads">
+            <thead><tr><th>Product</th><th>ROI</th><th>Profit</th></tr></thead>
+            <tbody>
+              <tr><td>Play-Doh Rainbow Pack, 8 pack</td><td>61.2%</td><td>£3.06</td></tr>
+              <tr><td>Makita 191Y39-5 Spool Assembly Set</td><td>52.1%</td><td>£2.71</td></tr>
+              <tr><td>Little Nightmares Complete Edition (Switch)</td><td>50.2%</td><td>£5.02</td></tr>
+              <tr><td>Malibu C Hard Water Wellness Shampoo 266ml</td><td>30.5%</td><td>£2.58</td></tr>
+              <tr><td>Luxe Cosmetics Lash Lift Kit, Pro Version</td><td>30.4%</td><td>£4.55</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="table-title">Amazon-to-Amazon Flips</p>
+        <div class="table-wrap">
+          <table class="leads">
+            <thead><tr><th>Product</th><th>ROI</th><th>Profit</th></tr></thead>
+            <tbody>
+              <tr><td>Logitech G PRO X Superlight 2 Wireless Gaming Mouse</td><td>29.4%</td><td>£26.45</td></tr>
+              <tr><td>Disney Princess Magical Adventures Castle</td><td>26.3%</td><td>£19.70</td></tr>
+              <tr><td>Razer Basilisk V3 35K Wired Gaming Mouse</td><td>15.9%</td><td>£7.13</td></tr>
+              <tr><td>Roku Express 4K Streaming Media Player</td><td>13.9%</td><td>£3.48</td></tr>
+              <tr><td>Cello 19" 12V Traveller Smart TV</td><td>13.6%</td><td>£20.40</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small-note">Profit is per unit.</p>
+
+        <h3 class="sub">Client Feedback and Certificates</h3>
+        <p class="table-title">Client Feedback</p>
+        <div class="gallery">
+          <img class="zoomable" src="images/feedback-1.jpg" alt="Client feedback 1" loading="lazy">
+          <img class="zoomable" src="images/feedback-2.jpg" alt="Client feedback 2" loading="lazy">
+        </div>
+        <p class="table-title">Certificates</p>
+        <div class="gallery">
+          <img class="zoomable" src="images/certificate-1.jpg" alt="Certificate 1" loading="lazy">
+          <img class="zoomable" src="images/certificate-2.jpg" alt="Certificate 2" loading="lazy">
+          <img class="zoomable" src="images/certificate-3.jpg" alt="Certificate 3" loading="lazy">
+        </div>
+        <h3 class="sub">More Work Samples</h3>
+        <p class="table-title">Shopify and Listing Work</p>
+        <div class="gallery">
+          <img class="zoomable" src="images/shopify-product-page.jpg" alt="Product page with AI-assisted copy" loading="lazy">
+          <img class="zoomable" src="images/research-sheet.jpg" alt="Product research sheet with approve and reject status" loading="lazy">
+          <img class="zoomable" src="images/listing-sheet.jpg" alt="Listing sheet with model numbers, SKUs and UPC codes" loading="lazy">
+        </div>
+        <p class="table-title">Promo Graphics (Canva)</p>
+        <div class="gallery">
+          <img class="zoomable" src="images/promo-1.jpg" alt="Black Friday sale graphic" loading="lazy">
+          <img class="zoomable" src="images/promo-2.jpg" alt="Skincare benefits graphic" loading="lazy">
+          <img class="zoomable" src="images/promo-3.jpg" alt="Skincare package graphic" loading="lazy">
+          <img class="zoomable" src="images/promo-4.jpg" alt="Sun serum graphic" loading="lazy">
+          <img class="zoomable" src="images/promo-5.jpg" alt="Perfume sale graphic" loading="lazy">
+          <img class="zoomable" src="images/promo-6.jpg" alt="New Year sale graphic" loading="lazy">
+        </div>
+        <p class="small-note">Click a picture to zoom in.</p>
+      </article>
+
+      <!-- ===================== ECOMMERCE ===================== -->
+      <article class="section" data-section="ecommerce">
+        <p class="tag">E-commerce</p>
+        <h2>Finding products that sell</h2>
+        <p>Amazon product research for US and UK sellers, plus Shopify store work.</p>
+        <p class="table-title">Amazon</p>
+        <ul class="list">
+          <li>Online arbitrage sourcing</li>
+          <li>Wholesale sourcing and catalogue matching</li>
+          <li>Amazon-to-Amazon (A2A) flips</li>
+          <li>Storefront stalking and reverse sourcing</li>
+          <li>Profit, fees and sales checks before buying</li>
+          <li>Buy sheets and lead lists</li>
+        </ul>
+        <p class="table-title">Shopify</p>
+        <ul class="list">
+          <li>Full Shopify store builds, from products, collections and menus to store policies</li>
+          <li>Product and competitor research</li>
+          <li>Listings and Shopify SEO</li>
+          <li>Bulk product import</li>
+          <li>Selling on TikTok Shop, Temu, Walmart and eBay</li>
+        </ul>
+
+        <!-- Amazon detail blocks -->
+        <div class="info-block">
+          <h3>Product Sourcing</h3>
+          <p>I handle the time-consuming part of finding high-quality, profitable products for Amazon stores.</p>
+        </div>
+        <div class="info-block">
+          <h3>Keepa Analysis</h3>
+          <p>I read Keepa charts to check sales, price history, seasonal trends, Buy Box and competition, and I check for IP claims and restrictions before a product goes on the list.</p>
+        </div>
+        <div class="info-block">
+          <h3>Tools I Use</h3>
+          <div class="pill-tags">
+            <span>Keepa</span><span>SellerAmp</span><span>Jungle Scout</span><span>BuyBotPro</span><span>Arbisource</span>
+            <span>AZInsight</span><span>Shopify</span><span>Google Sheets</span><span>Claude AI</span>
+          </div>
+        </div>
+        <div class="info-block">
+          <h3>Sourcing Methods</h3>
+          <div class="pill-tags">
+            <span>Keepa Analysis</span><span>Storefront Stalking</span><span>Manual Sourcing</span><span>Reverse Sourcing</span>
+            <span>Keepa Product Finder</span><span>Amazon Flip (A2A)</span><span>Amazon UK to US</span><span>Brand and Wholesale Sourcing</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- ===================== AI ===================== -->
+      <article class="section" data-section="ai">
+        <p class="tag">AI Automation</p>
+        <h2>Letting AI do the busy work</h2>
+        <p>I build automations that run on their own and save hours every week.</p>
+        <ul class="list">
+          <li>Sourcing bots</li>
+          <li>Scheduled AI agents</li>
+          <li>Custom dashboards</li>
+          <li>Spreadsheet automations</li>
+          <li>AI-written listing titles and descriptions</li>
+          <li>Research summaries and support reply drafts</li>
+        </ul>
+        <p class="small-note">I use Claude and ChatGPT every day, and I check every output before it goes live.</p>
+      </article>
+
+      <!-- ===================== VA ===================== -->
+      <article class="section" data-section="va">
+        <p class="tag">Virtual Assistant</p>
+        <h2>Reliable help, every day</h2>
+        <p>Dependable support so you can focus on growing your business.</p>
+        <ul class="list">
+          <li>Cold calling</li>
+          <li>Lead and data collection</li>
+          <li>Handling client tasks</li>
+          <li>Product listing</li>
+          <li>Spreadsheet work</li>
+          <li>Orders, refunds and tracking</li>
+          <li>Customer service and marketplace cases</li>
+          <li>Supplier communication</li>
+          <li>Product image clean-up</li>
+          <li>Promo graphics in Canva</li>
+          <li>Store upkeep and sales reports</li>
+        </ul>
+      </article>
+
+      <!-- ===================== CONTACT ===================== -->
+      <article class="section" data-section="contact">
+        <p class="tag">Contact</p>
+        <h2>Let's work together</h2>
+        <p>Send me a message and tell me what you need.</p>
+        <a class="btn" href="mailto:floydqwerty592@gmail.com">floydqwerty592@gmail.com</a>
+        <div class="links">
+          <a href="https://www.upwork.com/freelancers/~01692bf084eb688fc2" target="_blank" rel="noopener">Upwork</a>
+          <a href="https://www.onlinejobs.ph/jobseekers/info/1297200" target="_blank" rel="noopener">OnlineJobs.ph</a>
+        </div>
+      </article>
+
+    </div>
+  </aside>
+
+  <!-- Picture zoom -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button class="lightbox-close" aria-label="Close picture">&times;</button>
+    <img src="" alt="">
+  </div>
+
+  <!-- Three JS (plain script, works by double-clicking the file) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,1292 @@
+/* =========================================================
+   Floyd's 3D Portfolio
+   Plain script, no build step. Uses Three JS from the CDN.
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  /* ---------- Basic settings ---------- */
+  var isSmall = window.matchMedia("(max-width: 760px)").matches ||
+                window.matchMedia("(pointer: coarse)").matches;
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var motion = reduceMotion ? 0.3 : 1;
+
+  /* =========================================================
+     1. Panels and menu (work even if 3D fails to load)
+     ========================================================= */
+  var panel = document.getElementById("panel");
+  var panelClose = document.getElementById("panel-close");
+  var hero = document.getElementById("hero");
+  var loader = document.getElementById("loader");
+  var sections = document.querySelectorAll(".section");
+  var menuButtons = document.querySelectorAll(".menu button");
+  var currentSection = null;
+
+  // These get filled in by the 3D part (if it loads)
+  var onOpen = function () {};
+  var onClose = function () {};
+
+  function openSection(name) {
+    stopTalk();
+    currentSection = name;
+    sections.forEach(function (s) {
+      s.classList.toggle("show", s.dataset.section === name);
+    });
+    menuButtons.forEach(function (b) {
+      b.classList.toggle("active", b.dataset.section === name);
+    });
+    panel.classList.toggle("wide", name === "projects");
+    panel.classList.add("open");
+    panel.setAttribute("aria-hidden", "false");
+    panel.scrollTop = 0;
+    hero.classList.add("hide");
+    onOpen(name);
+  }
+
+  function closePanel() {
+    if (!currentSection) return;
+    currentSection = null;
+    panel.classList.remove("open");
+    panel.setAttribute("aria-hidden", "true");
+    menuButtons.forEach(function (b) { b.classList.remove("active"); });
+    hero.classList.remove("hide");
+    onClose();
+  }
+
+  menuButtons.forEach(function (b) {
+    b.addEventListener("click", function () { openSection(b.dataset.section); });
+  });
+  document.querySelector("[data-home]").addEventListener("click", function (e) {
+    e.preventDefault();
+    stopTalk();
+    closePanel();
+  });
+  panelClose.addEventListener("click", closePanel);
+
+  // Picture zoom
+  var lightbox = document.getElementById("lightbox");
+  var lightboxImg = lightbox.querySelector("img");
+  function openZoom(img) {
+    lightboxImg.src = img.src;
+    lightboxImg.alt = img.alt;
+    lightbox.classList.add("open");
+    lightbox.setAttribute("aria-hidden", "false");
+  }
+  function closeZoom() {
+    lightbox.classList.remove("open");
+    lightbox.setAttribute("aria-hidden", "true");
+  }
+  document.querySelectorAll(".zoomable").forEach(function (img) {
+    img.addEventListener("click", function () { openZoom(img); });
+  });
+  lightbox.addEventListener("click", closeZoom);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (lightbox.classList.contains("open")) closeZoom();
+    else if (talking) stopTalk();
+    else closePanel();
+  });
+
+  // Hide any picture that is missing, so no broken boxes show
+  function hideMissing(img) {
+    img.style.display = "none";
+    var gallery = img.closest(".gallery");
+    if (gallery && !Array.prototype.some.call(gallery.querySelectorAll("img"), function (i) {
+      return i.style.display !== "none";
+    })) {
+      gallery.style.display = "none";
+      var title = gallery.previousElementSibling;
+      if (title && title.classList.contains("table-title")) title.style.display = "none";
+    }
+  }
+  document.querySelectorAll(".panel img").forEach(function (img) {
+    img.addEventListener("error", function () { hideMissing(img); });
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) hideMissing(img);
+  });
+
+  /* =========================================================
+     2. Talking AI orb
+     Plays images/intro.mp3 if that file exists,
+     otherwise reads the script with the browser's own voice.
+     ========================================================= */
+  var INTRO = "Hi there, I'm Floyd's AI assistant. Let me introduce him. " +
+    "Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines. " +
+    "He's been working online since 2016, and since 2022 he's been finding profitable products for Amazon sellers in the US and UK. " +
+    "He builds Shopify stores, and he creates AI systems that source products, track leads, and handle the busywork while he sleeps. " +
+    "Click around to see his work, or reach out through Contact. He'd love to hear from you.";
+  var talkLines = INTRO.match(/[^.!?]+[.!?]+/g).map(function (s) { return s.trim(); });
+
+  var talkBox = document.getElementById("talk");
+  var subtitle = document.getElementById("subtitle");
+  var talkStopBtn = document.getElementById("talk-stop");
+  var talking = false;
+  var talkKick = 0;           // short "bump" for the orb pulse, set on each word
+  var talkRun = 0;            // changes every start/stop, so old callbacks are ignored
+  var hideTimer = null;
+  var onTalkStart = function () {};
+  var onTalkEnd = function () {};
+
+  // Your own voice file (optional): images/intro.mp3
+  var introAudio = null;
+  var audioOk = false;
+  try {
+    introAudio = new Audio();
+    introAudio.preload = "auto";
+    introAudio.addEventListener("loadedmetadata", function () {
+      audioOk = isFinite(introAudio.duration) && introAudio.duration > 0;
+    });
+    introAudio.addEventListener("error", function () { audioOk = false; });
+    introAudio.src = "images/intro.mp3";
+  } catch (err) { introAudio = null; }
+
+  // Browser voice: pick a natural-sounding English voice if there is one
+  var hasSpeech = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  var voice = null;
+  function pickVoice() {
+    if (!hasSpeech) return;
+    var all = window.speechSynthesis.getVoices();
+    if (!all.length) return;
+    var en = all.filter(function (v) { return /^en([-_]|$)/i.test(v.lang); });
+    var wanted = [/natural/i, /google us english/i, /aria|jenny|guy|ava|andrew|emma|brian/i,
+                  /google uk english/i, /samantha|daniel|karen|moira/i, /zira|david|mark/i];
+    for (var i = 0; i < wanted.length; i++) {
+      for (var j = 0; j < en.length; j++) {
+        if (wanted[i].test(en[j].name)) { voice = en[j]; return; }
+      }
+    }
+    voice = en.filter(function (v) { return v.lang === "en-US"; })[0] || en[0] || all[0];
+  }
+  if (hasSpeech) {
+    pickVoice();
+    if (window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", pickVoice);
+    }
+  }
+
+  function setSubtitle(text) { subtitle.textContent = text; }
+
+  function startTalk() {
+    if (talking) return;
+    closePanel();
+    talking = true;
+    talkRun++;
+    clearTimeout(hideTimer);
+    setSubtitle(talkLines[0]);
+    talkBox.classList.add("show");
+    talkBox.setAttribute("aria-hidden", "false");
+    onTalkStart();
+    if (introAudio && audioOk) playAudio(talkRun);
+    else if (hasSpeech) speakLine(0, talkRun);
+    else timedLine(0, talkRun);
+  }
+
+  function stopTalk() {
+    if (!talking) return;
+    talking = false;
+    talkRun++;
+    if (hasSpeech) window.speechSynthesis.cancel();
+    if (introAudio) { introAudio.pause(); }
+    talkBox.classList.remove("show");
+    talkBox.setAttribute("aria-hidden", "true");
+    onTalkEnd();
+  }
+
+  function finishTalk(run) {
+    if (run !== talkRun) return;
+    hideTimer = setTimeout(function () { stopTalk(); }, 700);
+  }
+
+  // Read one sentence at a time with the browser voice (keeps subtitles in step)
+  function speakLine(i, run) {
+    if (run !== talkRun) return;
+    if (i >= talkLines.length) { finishTalk(run); return; }
+    setSubtitle(talkLines[i]);
+    var u = new SpeechSynthesisUtterance(talkLines[i]);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-US"; }
+    u.rate = 1;
+    u.pitch = 1;
+    var moved = false;
+    var started = false;
+    function next() {
+      if (moved) return;
+      moved = true;
+      if (!started) {
+        // The voice did not work on this computer: show subtitles at reading speed instead
+        hasSpeech = false;
+        timedLine(i, run);
+        return;
+      }
+      speakLine(i + 1, run);
+    }
+    u.onstart = function () { started = true; talkKick = 1; };
+    u.onboundary = function () { started = true; talkKick = 1; };
+    u.onend = next;
+    u.onerror = function () { if (run === talkRun) next(); };
+    speakLine.current = u;   // keep a reference so the browser doesn't drop it
+    window.speechSynthesis.speak(u);
+    // Safety net: if the browser never finishes the line, move on anyway
+    var guess = 1200 + talkLines[i].length * 85;
+    (function check() {
+      setTimeout(function () {
+        if (moved || run !== talkRun) return;
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) { check(); return; }
+        if (!started) window.speechSynthesis.cancel();
+        next();
+      }, guess);
+    })();
+  }
+
+  // Subtitles only (no voice available)
+  function timedLine(i, run) {
+    if (run !== talkRun) return;
+    if (i >= talkLines.length) { finishTalk(run); return; }
+    setSubtitle(talkLines[i]);
+    setTimeout(function () { timedLine(i + 1, run); }, 900 + talkLines[i].length * 65);
+  }
+
+  // Your own voice file: subtitles follow the audio
+  var lineStarts = (function () {
+    var total = talkLines.join(" ").length, sum = 0;
+    return talkLines.map(function (l) { var s = sum / total; sum += l.length + 1; return s; });
+  })();
+  function playAudio(run) {
+    introAudio.currentTime = 0;
+    introAudio.ontimeupdate = function () {
+      if (run !== talkRun || !introAudio.duration) return;
+      var f = introAudio.currentTime / introAudio.duration, idx = 0;
+      for (var i = 0; i < lineStarts.length; i++) if (f >= lineStarts[i]) idx = i;
+      setSubtitle(talkLines[idx]);
+    };
+    introAudio.onended = function () { finishTalk(run); };
+    var p = introAudio.play();
+    if (p && p.catch) {
+      p.catch(function () {
+        audioOk = false;
+        if (run !== talkRun) return;
+        if (hasSpeech) speakLine(0, run); else timedLine(0, run);
+      });
+    }
+  }
+
+  talkStopBtn.addEventListener("click", stopTalk);
+
+  function hideLoader() {
+    loader.classList.add("hide");
+    setTimeout(function () { loader.style.display = "none"; }, 900);
+  }
+
+  // If Three JS did not load (no internet / old browser), keep the menu working
+  if (!window.THREE) {
+    hideLoader();
+    return;
+  }
+
+  /* =========================================================
+     2. Renderer, scene, camera
+     ========================================================= */
+  var canvas = document.getElementById("scene");
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: !isSmall,
+      powerPreference: "high-performance"
+    });
+  } catch (err) {
+    hideLoader();
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmall ? 1.5 : 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  var BG = 0x05060f;
+  var BLUE = 0x3fa9ff;
+  var PURPLE = 0xa259ff;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(BG);
+  scene.fog = new THREE.FogExp2(BG, 0.04);
+
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+  /* ---------- Lights ---------- */
+  scene.add(new THREE.HemisphereLight(0x8090ff, 0x0b0b22, 1.2));
+  var blueLight = new THREE.PointLight(BLUE, 40, 0, 2);
+  blueLight.position.set(-4, 4, 3);
+  scene.add(blueLight);
+  var purpleLight = new THREE.PointLight(PURPLE, 40, 0, 2);
+  purpleLight.position.set(4, 4, 3);
+  scene.add(purpleLight);
+  var fillLight = new THREE.DirectionalLight(0xc8d0ff, 0.6);
+  fillLight.position.set(0, 6, 8);
+  scene.add(fillLight);
+
+  /* =========================================================
+     3. Small helpers
+     ========================================================= */
+
+  // Soft round glow picture used for all glow effects
+  var glowTexture = (function () {
+    var c = document.createElement("canvas");
+    c.width = c.height = 128;
+    var g = c.getContext("2d");
+    var grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.25, "rgba(255,255,255,0.55)");
+    grad.addColorStop(0.6, "rgba(255,255,255,0.12)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
+  function makeGlow(color, size, opacity) {
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: color,
+      transparent: true,
+      opacity: opacity === undefined ? 1 : opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    s.scale.set(size, size, 1);
+    return s;
+  }
+
+  function glowEdges(geometry, color, opacity) {
+    return new THREE.LineSegments(
+      new THREE.EdgesGeometry(geometry),
+      new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity || 0.9 })
+    );
+  }
+
+  // A thin rod between two points (used for the shopping cart)
+  var rodAxis = new THREE.Vector3(0, 1, 0);
+  function rod(a, b, radius, material) {
+    var dir = new THREE.Vector3().subVectors(b, a);
+    var len = dir.length();
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 6), material);
+    m.position.copy(a).addScaledVector(dir, 0.5);
+    m.quaternion.setFromUnitVectors(rodAxis, dir.normalize());
+    return m;
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r);
+    g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
+  // Invisible box that makes objects easy to click / tap
+  function hitBox(w, h, d) {
+    return new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+  }
+
+  /* =========================================================
+     4. Monitor screen pictures (drawn with canvas)
+     ========================================================= */
+  var SW = 512, SH = 294; // screen picture size (same shape as the screen)
+
+  function screenBase(g, w, h) {
+    var bg = g.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, "#070b24");
+    bg.addColorStop(1, "#140a2e");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+  }
+
+  // Left screen: scrolling "code"
+  function makeCodeScreen() {
+    var c = document.createElement("canvas");
+    c.width = SW; c.height = SH * 2;
+    var g = c.getContext("2d");
+    screenBase(g, SW, SH * 2);
+    var colors = ["#3fa9ff", "#a259ff", "#5ef2ff", "#6b7bb8", "#ff7ad9", "#6b7bb8"];
+    var y = 16, indent = 0;
+    while (y < SH * 2 - 14) {
+      var x = 22 + indent * 26;
+      var parts = 1 + Math.floor(Math.random() * 3);
+      for (var i = 0; i < parts; i++) {
+        var w = 30 + Math.random() * 110;
+        if (x + w > SW - 20) break;
+        g.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        g.globalAlpha = 0.85;
+        roundRect(g, x, y, w, 9, 4);
+        g.fill();
+        x += w + 10;
+      }
+      g.globalAlpha = 1;
+      y += 20;
+      var r = Math.random();
+      if (r < 0.25 && indent < 3) indent++;
+      else if (r < 0.45 && indent > 0) indent--;
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 0.5);
+    return t;
+  }
+
+  // Middle screen: dashboard with charts
+  function makeDashScreen() {
+    var c = document.createElement("canvas");
+    c.width = SW; c.height = SH;
+    var g = c.getContext("2d");
+    screenBase(g, SW, SH);
+
+    g.fillStyle = "#e8ecff";
+    g.font = "bold 18px Segoe UI, Arial, sans-serif";
+    g.fillText("AI AUTOMATION", 22, 34);
+    g.fillStyle = "#5ef2a0";
+    g.beginPath(); g.arc(SW - 112, 28, 5, 0, Math.PI * 2); g.fill();
+    g.font = "14px Segoe UI, Arial, sans-serif";
+    g.fillText("Agent running", SW - 100, 33);
+
+    // KPI tiles
+    var labels = ["Tasks", "Hours saved", "Runs"];
+    var values = ["1,284", "312", "96"];
+    for (var i = 0; i < 3; i++) {
+      var x = 22 + i * 160;
+      g.fillStyle = "rgba(120,110,255,0.14)";
+      roundRect(g, x, 50, 146, 58, 10); g.fill();
+      g.fillStyle = "#9aa3c7";
+      g.font = "12px Segoe UI, Arial, sans-serif";
+      g.fillText(labels[i], x + 12, 70);
+      g.fillStyle = i === 1 ? "#a259ff" : "#3fa9ff";
+      g.font = "bold 22px Segoe UI, Arial, sans-serif";
+      g.fillText(values[i], x + 12, 97);
+    }
+
+    // Line chart
+    g.fillStyle = "rgba(120,110,255,0.08)";
+    roundRect(g, 22, 122, 300, 152, 10); g.fill();
+    var pts = [];
+    for (var p = 0; p < 12; p++) {
+      pts.push([36 + p * 25, 250 - (p * 7 + Math.sin(p * 1.3) * 18 + 20)]);
+    }
+    var area = g.createLinearGradient(0, 140, 0, 262);
+    area.addColorStop(0, "rgba(63,169,255,0.45)");
+    area.addColorStop(1, "rgba(63,169,255,0)");
+    g.beginPath();
+    g.moveTo(pts[0][0], 262);
+    pts.forEach(function (q) { g.lineTo(q[0], q[1]); });
+    g.lineTo(pts[pts.length - 1][0], 262);
+    g.fillStyle = area; g.fill();
+    g.beginPath();
+    pts.forEach(function (q, k) { if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+    g.strokeStyle = "#3fa9ff"; g.lineWidth = 3; g.stroke();
+
+    // Bar chart
+    g.fillStyle = "rgba(120,110,255,0.08)";
+    roundRect(g, 334, 122, 156, 152, 10); g.fill();
+    for (var b = 0; b < 5; b++) {
+      var bh = 30 + ((b * 37) % 80);
+      var bar = g.createLinearGradient(0, 262 - bh, 0, 262);
+      bar.addColorStop(0, "#a259ff");
+      bar.addColorStop(1, "#3fa9ff");
+      g.fillStyle = bar;
+      roundRect(g, 350 + b * 27, 262 - bh, 16, bh, 4); g.fill();
+    }
+
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  // Right screen: task list with checks
+  function makeTaskScreen() {
+    var c = document.createElement("canvas");
+    c.width = SW; c.height = SH;
+    var g = c.getContext("2d");
+    screenBase(g, SW, SH);
+    g.fillStyle = "#e8ecff";
+    g.font = "bold 18px Segoe UI, Arial, sans-serif";
+    g.fillText("Scheduled tasks", 22, 34);
+    for (var i = 0; i < 5; i++) {
+      var y = 52 + i * 44;
+      g.fillStyle = "rgba(120,110,255,0.12)";
+      roundRect(g, 22, y, SW - 44, 34, 8); g.fill();
+      var done = i < 3;
+      g.fillStyle = done ? "#5ef2a0" : "#a259ff";
+      g.beginPath(); g.arc(44, y + 17, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#6b7bb8";
+      roundRect(g, 64, y + 12, 120 + ((i * 53) % 150), 10, 5); g.fill();
+      g.fillStyle = done ? "rgba(94,242,160,0.8)" : "rgba(162,89,255,0.8)";
+      roundRect(g, SW - 112, y + 10, 70, 14, 7); g.fill();
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /* =========================================================
+     5. Build the scene
+     ========================================================= */
+  var clickTargets = [];      // invisible hit boxes
+  var groups = {};            // section name -> list of groups (for hover effect)
+  var floaters = [];          // things that bob up and down
+
+  function register(section, group, hit) {
+    hit.userData.section = section;
+    group.add(hit);
+    clickTargets.push(hit);
+    (groups[section] = groups[section] || []).push(group);
+  }
+
+  var darkMetal = new THREE.MeshStandardMaterial({ color: 0x15183a, metalness: 0.6, roughness: 0.35 });
+  var darker = new THREE.MeshStandardMaterial({ color: 0x0c0e22, metalness: 0.5, roughness: 0.5 });
+
+  /* ---------- Floor ---------- */
+  var grid = new THREE.GridHelper(40, 40, 0x6b4cff, 0x1a2466);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.4;
+  scene.add(grid);
+
+  var floorGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 10),
+    new THREE.MeshBasicMaterial({
+      map: glowTexture, color: 0x3b4dff, transparent: true, opacity: 0.45,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.y = 0.01;
+  scene.add(floorGlow);
+
+  /* ---------- Desk ---------- */
+  var desk = new THREE.Group();
+  var topGeo = new THREE.BoxGeometry(5.2, 0.12, 2.2);
+  var deskTop = new THREE.Mesh(topGeo, darkMetal);
+  deskTop.position.y = 1.0;
+  desk.add(deskTop);
+  var deskEdges = glowEdges(topGeo, BLUE, 0.8);
+  deskEdges.position.y = 1.0;
+  desk.add(deskEdges);
+
+  var legGeo = new THREE.BoxGeometry(0.1, 0.94, 1.9);
+  [-2.45, 2.45].forEach(function (x) {
+    var leg = new THREE.Mesh(legGeo, darker);
+    leg.position.set(x, 0.47, 0);
+    desk.add(leg);
+    var e = glowEdges(legGeo, PURPLE, 0.5);
+    e.position.copy(leg.position);
+    desk.add(e);
+  });
+
+  // Glowing strip on the front edge
+  var strip = new THREE.Mesh(
+    new THREE.BoxGeometry(5.2, 0.025, 0.025),
+    new THREE.MeshBasicMaterial({ color: BLUE })
+  );
+  strip.position.set(0, 0.94, 1.1);
+  desk.add(strip);
+  var stripGlow = makeGlow(BLUE, 1, 0.35);
+  stripGlow.scale.set(6, 0.5, 1);
+  stripGlow.position.set(0, 0.94, 1.12);
+  desk.add(stripGlow);
+
+  // Keyboard and mouse
+  var kbGeo = new THREE.BoxGeometry(1.15, 0.035, 0.36);
+  var kb = new THREE.Mesh(kbGeo, darker);
+  kb.position.set(0, 1.078, 0.45);
+  desk.add(kb);
+  var kbEdge = glowEdges(kbGeo, PURPLE, 0.9);
+  kbEdge.position.copy(kb.position);
+  desk.add(kbEdge);
+  var mouse3d = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), darker);
+  mouse3d.scale.set(1, 0.45, 1.4);
+  mouse3d.position.set(0.85, 1.085, 0.48);
+  desk.add(mouse3d);
+
+  scene.add(desk);
+
+  /* ---------- Monitors (AI Automation) ---------- */
+  var codeTexture = makeCodeScreen();
+  var screens = [codeTexture, makeDashScreen(), makeTaskScreen()];
+  var monitorSpots = [
+    { x: -1.72, z: -0.3, ry: 0.42 },
+    { x: 0, z: -0.55, ry: 0 },
+    { x: 1.72, z: -0.3, ry: -0.42 }
+  ];
+  var monitorScreens = [];
+  var centerMonitor;
+
+  monitorSpots.forEach(function (spot, i) {
+    var m = new THREE.Group();
+    var frameGeo = new THREE.BoxGeometry(1.62, 0.96, 0.06);
+    m.add(new THREE.Mesh(frameGeo, darker));
+    m.add(glowEdges(frameGeo, i === 1 ? BLUE : PURPLE, 0.9));
+
+    var scr = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.52, 0.873),
+      new THREE.MeshBasicMaterial({ map: screens[i], toneMapped: false })
+    );
+    scr.position.z = 0.032;
+    m.add(scr);
+    monitorScreens.push(scr);
+
+    var back = makeGlow(i === 1 ? BLUE : PURPLE, 2.6, 0.35);
+    back.position.z = -0.15;
+    m.add(back);
+
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8), darkMetal);
+    neck.position.y = -0.62;
+    m.add(neck);
+    var base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.3), darkMetal);
+    base.position.y = -0.8;
+    m.add(base);
+
+    m.position.set(spot.x, 1.875, spot.z);
+    m.rotation.y = spot.ry;
+    register("ai", m, hitBox(1.7, 1.1, 0.3));
+    scene.add(m);
+    if (i === 1) centerMonitor = m;
+  });
+
+  // Soft blue light from the screens
+  var screenLight = new THREE.PointLight(BLUE, 6, 6, 2);
+  screenLight.position.set(0, 1.9, 0.4);
+  scene.add(screenLight);
+
+  /* ---------- AI orb (About) ---------- */
+  var orb = new THREE.Group();
+  var orbCore = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.42, isSmall ? 2 : 4),
+    new THREE.MeshStandardMaterial({
+      color: 0x7a6bff, emissive: 0x4a5cff, emissiveIntensity: 1.3,
+      roughness: 0.25, metalness: 0.3
+    })
+  );
+  orb.add(orbCore);
+
+  var shell = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.62, 1)),
+    new THREE.LineBasicMaterial({ color: 0xb08cff, transparent: true, opacity: 0.45 })
+  );
+  orb.add(shell);
+
+  var ringMat = new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.85 });
+  var ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.012, 6, 96), ringMat);
+  ring1.rotation.x = Math.PI / 2.3;
+  orb.add(ring1);
+  var ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.008, 6, 96),
+    new THREE.MeshBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.7 }));
+  ring2.rotation.x = Math.PI / 1.8;
+  ring2.rotation.y = 0.5;
+  orb.add(ring2);
+
+  var orbGlow = makeGlow(0x6a5cff, 3.2, 0.9);
+  orb.add(orbGlow);
+
+  // Little dots circling the orb
+  var dots = [];
+  for (var d = 0; d < 3; d++) {
+    var dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: d === 1 ? PURPLE : 0x9fd8ff }));
+    dot.add(makeGlow(d === 1 ? PURPLE : BLUE, 0.4, 0.9));
+    orb.add(dot);
+    dots.push(dot);
+  }
+
+  var orbLight = new THREE.PointLight(0x7b6bff, 12, 10, 2);
+  orb.add(orbLight);
+
+  register("about", orb, new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8),
+    new THREE.MeshBasicMaterial({ visible: false })));
+  scene.add(orb);
+  floaters.push({ obj: orb, amp: 0.12, speed: 0.9, phase: 0, spin: 0 });
+
+  /* ---------- Parcel boxes (E-commerce) ---------- */
+  var cardboard = new THREE.MeshStandardMaterial({ color: 0xc98a4a, emissive: 0x4a2a10, emissiveIntensity: 0.6, roughness: 0.85, metalness: 0.05 });
+  var tapeMat = new THREE.MeshStandardMaterial({ color: 0xe6cf9f, roughness: 0.6 });
+  var parcels = [];
+
+  function makeParcel(size) {
+    var p = new THREE.Group();
+    var geo = new THREE.BoxGeometry(size, size * 0.8, size * 0.9);
+    p.add(new THREE.Mesh(geo, cardboard));
+    p.add(glowEdges(geo, BLUE, 0.8));
+    var tape = new THREE.Mesh(new THREE.BoxGeometry(size * 0.18, size * 0.81, size * 0.91), tapeMat);
+    p.add(tape);
+    var label = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.3, size * 0.2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    label.position.set(size * 0.25, 0, size * 0.451);
+    p.add(label);
+    register("ecommerce", p, hitBox(size * 1.25, size * 1.1, size * 1.15));
+    scene.add(p);
+    parcels.push(p);
+    return p;
+  }
+
+  var parcelSizes = [0.62, 0.48, 0.4];
+  parcelSizes.forEach(function (s, i) {
+    var p = makeParcel(s);
+    floaters.push({ obj: p, amp: 0.15, speed: 0.7 + i * 0.15, phase: i * 2.1, spin: 0.25 + i * 0.1 });
+  });
+
+  /* ---------- Shopping cart (Virtual Assistant) ---------- */
+  var cart = new THREE.Group();
+  var cartMat = new THREE.MeshStandardMaterial({
+    color: 0x9fc9ff, emissive: BLUE, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.3
+  });
+  var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+  var r = 0.018;
+
+  // Basket corners: top is wider than bottom
+  var t1 = V(-0.55, 0.55, -0.32), t2 = V(0.55, 0.55, -0.32), t3 = V(0.55, 0.55, 0.32), t4 = V(-0.55, 0.55, 0.32);
+  var b1 = V(-0.38, 0, -0.24), b2 = V(0.42, 0, -0.24), b3 = V(0.42, 0, 0.24), b4 = V(-0.38, 0, 0.24);
+  [[t1, t2], [t2, t3], [t3, t4], [t4, t1], [b1, b2], [b2, b3], [b3, b4], [b4, b1],
+   [t1, b1], [t2, b2], [t3, b3], [t4, b4]].forEach(function (pair) {
+    cart.add(rod(pair[0], pair[1], r, cartMat));
+  });
+
+  // Basket grid lines (front and back)
+  var gridPts = [];
+  for (var k = 1; k < 6; k++) {
+    var f = k / 6;
+    [[t1, b1, t2, b2], [t4, b4, t3, b3]].forEach(function (s) {
+      var top = new THREE.Vector3().lerpVectors(s[0], s[2], f);
+      var bot = new THREE.Vector3().lerpVectors(s[1], s[3], f);
+      gridPts.push(top, bot);
+    });
+  }
+  for (var h = 1; h < 3; h++) {
+    var hf = h / 3;
+    var pairs = [[t1, b1, t2, b2], [t4, b4, t3, b3], [t1, b1, t4, b4], [t2, b2, t3, b3]];
+    pairs.forEach(function (s) {
+      gridPts.push(new THREE.Vector3().lerpVectors(s[0], s[1], hf), new THREE.Vector3().lerpVectors(s[2], s[3], hf));
+    });
+  }
+  cart.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(gridPts),
+    new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.7 })
+  ));
+
+  // Handle
+  cart.add(rod(t1, V(-0.78, 0.82, -0.32), r, cartMat));
+  cart.add(rod(t4, V(-0.78, 0.82, 0.32), r, cartMat));
+  cart.add(rod(V(-0.78, 0.82, -0.36), V(-0.78, 0.82, 0.36), r * 1.6,
+    new THREE.MeshStandardMaterial({ color: PURPLE, emissive: PURPLE, emissiveIntensity: 1 })));
+
+  // Base and wheels
+  cart.add(rod(b1, V(-0.4, -0.22, -0.24), r, cartMat));
+  cart.add(rod(b4, V(-0.4, -0.22, 0.24), r, cartMat));
+  cart.add(rod(b2, V(0.4, -0.22, -0.24), r, cartMat));
+  cart.add(rod(b3, V(0.4, -0.22, 0.24), r, cartMat));
+  var wheelMat = new THREE.MeshStandardMaterial({ color: 0x111326, emissive: PURPLE, emissiveIntensity: 0.4 });
+  [[-0.4, -0.24], [-0.4, 0.24], [0.4, -0.24], [0.4, 0.24]].forEach(function (w) {
+    var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.025, 6, 16), wheelMat);
+    wheel.position.set(w[0], -0.28, w[1]);
+    cart.add(wheel);
+  });
+
+  // A small parcel inside the cart
+  var miniGeo = new THREE.BoxGeometry(0.34, 0.26, 0.3);
+  var mini = new THREE.Mesh(miniGeo, cardboard);
+  mini.position.set(0.05, 0.2, 0);
+  mini.rotation.y = 0.3;
+  cart.add(mini);
+  var miniEdge = glowEdges(miniGeo, BLUE, 0.7);
+  miniEdge.position.copy(mini.position);
+  miniEdge.rotation.copy(mini.rotation);
+  cart.add(miniEdge);
+
+  var cartGlow = makeGlow(BLUE, 2.4, 0.3);
+  cartGlow.position.y = 0.25;
+  cart.add(cartGlow);
+
+  var cartHit = hitBox(1.6, 1.3, 0.9);
+  cartHit.position.set(-0.1, 0.3, 0);
+  register("va", cart, cartHit);
+  scene.add(cart);
+  floaters.push({ obj: cart, amp: 0.13, speed: 0.75, phase: 1.3, spin: 0, sway: 0.25 });
+
+  /* ---------- Envelope (Contact) ---------- */
+  var envelope = new THREE.Group();
+  var envGeo = new THREE.BoxGeometry(0.62, 0.025, 0.4);
+  envelope.add(new THREE.Mesh(envGeo, new THREE.MeshStandardMaterial({
+    color: 0xe9ecff, emissive: 0x5a6bff, emissiveIntensity: 0.25, roughness: 0.6
+  })));
+  envelope.add(glowEdges(envGeo, PURPLE, 1));
+  var flap = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([V(-0.31, 0.014, -0.2), V(0, 0.014, 0.05), V(0.31, 0.014, -0.2)]),
+    new THREE.LineBasicMaterial({ color: PURPLE })
+  );
+  envelope.add(flap);
+  var envGlow = makeGlow(PURPLE, 1.4, 0.55);
+  envelope.add(envGlow);
+  var envHit = hitBox(0.9, 0.4, 0.7);
+  register("contact", envelope, envHit);
+  envelope.rotation.y = -0.35;
+  scene.add(envelope);
+  floaters.push({ obj: envelope, amp: 0.04, speed: 1.3, phase: 0.5, spin: 0 });
+
+  /* ---------- Hologram screen (Projects) ---------- */
+  var CYAN = 0x5ef2ff;
+  function makeHoloTexture() {
+    var c = document.createElement("canvas");
+    c.width = 512; c.height = 320;
+    var g = c.getContext("2d");
+    g.fillStyle = "rgba(20, 60, 120, 0.35)";
+    g.fillRect(0, 0, 512, 320);
+    // scan lines
+    g.fillStyle = "rgba(94, 242, 255, 0.07)";
+    for (var y = 0; y < 320; y += 6) g.fillRect(0, y, 512, 2);
+    // title
+    g.fillStyle = "#bff8ff";
+    g.font = "bold 30px Segoe UI, Arial, sans-serif";
+    g.fillText("PROJECTS", 28, 52);
+    g.fillStyle = "rgba(94, 242, 255, 0.8)";
+    g.fillRect(28, 66, 120, 3);
+    // two project cards
+    for (var i = 0; i < 2; i++) {
+      var x = 28 + i * 236;
+      g.strokeStyle = "rgba(94, 242, 255, 0.85)";
+      g.lineWidth = 2;
+      roundRect(g, x, 92, 220, 196, 12); g.stroke();
+      g.fillStyle = "rgba(94, 242, 255, 0.12)";
+      roundRect(g, x + 14, 106, 192, 96, 8); g.fill();
+      // little chart inside each card
+      g.strokeStyle = i ? "#c49bff" : "#5ef2ff";
+      g.lineWidth = 3;
+      g.beginPath();
+      for (var p = 0; p < 7; p++) {
+        var px = x + 26 + p * 28, py = 186 - (p * 9 + Math.sin(p * 1.7 + i) * 14 + 12);
+        if (p) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.stroke();
+      g.fillStyle = "rgba(191, 248, 255, 0.85)";
+      roundRect(g, x + 14, 218, 150, 12, 6); g.fill();
+      g.fillStyle = "rgba(191, 248, 255, 0.45)";
+      roundRect(g, x + 14, 242, 180, 9, 5); g.fill();
+      roundRect(g, x + 14, 260, 120, 9, 5); g.fill();
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  var holo = new THREE.Group();
+  var holoScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 0.94),
+    new THREE.MeshBasicMaterial({
+      map: makeHoloTexture(), transparent: true, opacity: 0.9,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+    })
+  );
+  holo.add(holoScreen);
+  var holoFrame = glowEdges(new THREE.PlaneGeometry(1.56, 1.0), CYAN, 0.95);
+  holo.add(holoFrame);
+  var holoGlow = makeGlow(CYAN, 2.6, 0.3);
+  holoGlow.position.z = -0.05;
+  holo.add(holoGlow);
+
+  // Small projector under the screen with a beam of light
+  var projector = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 20), darker);
+  projector.position.y = -0.95;
+  holo.add(projector);
+  var projRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 32),
+    new THREE.MeshBasicMaterial({ color: CYAN }));
+  projRing.rotation.x = Math.PI / 2;
+  projRing.position.y = -0.92;
+  holo.add(projRing);
+  var beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.75, 0.14, 0.45, 24, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: CYAN, transparent: true, opacity: 0.12,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  beam.position.y = -0.7;
+  holo.add(beam);
+
+  var holoHit = hitBox(1.7, 1.5, 0.4);
+  holoHit.position.y = -0.2;
+  register("projects", holo, holoHit);
+  scene.add(holo);
+  floaters.push({ obj: holo, amp: 0.08, speed: 0.8, phase: 2.6, spin: 0 });
+
+  /* ---------- Background stars ---------- */
+  var starCount = isSmall ? 180 : 500;
+  var starPos = new Float32Array(starCount * 3);
+  for (var s = 0; s < starCount; s++) {
+    var radius = 8 + Math.random() * 14;
+    var theta = Math.random() * Math.PI * 2;
+    var phi = Math.acos(Math.random() * 1.6 - 0.6);
+    starPos[s * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    starPos[s * 3 + 1] = radius * Math.cos(phi) + 2;
+    starPos[s * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  }
+  var starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0x9fb0ff, size: 0.06, transparent: true, opacity: 0.8,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  scene.add(stars);
+
+
+
+  /* =========================================================
+     6. Glow for the object whose panel is open
+     ========================================================= */
+  var glowSetup = {
+    about:     { groups: [orb], color: 0x6a5cff, size: 4.6, strength: 0.75 },
+    ecommerce: { groups: parcels, color: BLUE, size: 2.2, strength: 0.7 },
+    ai:        { groups: groups.ai, color: BLUE, size: 3.4, strength: 0.45 },
+    va:        { groups: [cart], color: BLUE, size: 3.6, strength: 0.6 },
+    contact:   { groups: [envelope], color: PURPLE, size: 1.9, strength: 0.85 },
+    projects:  { groups: [holo], color: CYAN, size: 3.4, strength: 0.5 }
+  };
+  var halos = {};
+  var glowLevel = {};
+  Object.keys(glowSetup).forEach(function (name) {
+    var cfg = glowSetup[name];
+    glowLevel[name] = 0;
+    halos[name] = cfg.groups.map(function (g) {
+      var s = makeGlow(cfg.color, cfg.size, 0);
+      if (name === "ai") s.position.z = -0.12;
+      if (name === "va") s.position.y = 0.25;
+      if (name === "projects") s.position.z = -0.08;
+      g.add(s);
+      return s;
+    });
+  });
+
+  /* =========================================================
+     7. Layout (wide screen vs phone)
+     ========================================================= */
+  var view = {
+    look: V(0, 2, 0), lookGoal: V(0, 2, 0), homeLook: V(0, 2, 0),
+    dist: 9, distGoal: 9, homeDist: 9,
+    yaw: 0, yawGoal: 0,
+    pitch: 0.2,
+    shiftX: 0, shiftY: 0, shiftXGoal: 0, shiftYGoal: 0, homeShiftY: 0
+  };
+  var phone = false;
+
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var aspect = w / h;
+    var portrait = aspect < 0.9;
+    phone = w <= 760;
+    holo.userData.baseScale = portrait ? 0.8 : 1;
+
+    camera.fov = portrait ? 55 : 42;
+    camera.aspect = aspect;
+
+    // Where things float
+    if (portrait) {
+      orb.userData.base = V(0, 3.75, -0.3);
+      parcels[0].userData.base = V(-1.55, 4.75, -0.2);
+      parcels[1].userData.base = V(-2.2, 3.95, 0.4);
+      parcels[2].userData.base = V(-1.15, 5.45, -0.6);
+      cart.userData.base = V(1.75, 4.7, 0.1);
+      holo.userData.base = V(0, 6.75, -1.0);
+      view.homeLook.set(0, 3.45, 0);
+    } else {
+      orb.userData.base = V(0, 3.5, -0.3);
+      parcels[0].userData.base = V(-3.6, 1.75, 0.45);
+      parcels[1].userData.base = V(-4.15, 0.95, 1.1);
+      parcels[2].userData.base = V(-2.8, 2.45, -0.45);
+      cart.userData.base = V(3.55, 2.1, 0.4);
+      holo.userData.base = V(2.75, 4.0, -1.3);
+      view.homeLook.set(0, 2.2, 0);
+    }
+    envelope.userData.base = V(1.35, 1.13, 0.55);
+
+    // Pull the camera back far enough so everything fits the width
+    var halfWidth = portrait ? 2.9 : 4.9;
+    var hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * aspect);
+    var fitDist = halfWidth / Math.tan(hfov / 2) + 1.2;
+    view.homeDist = Math.max(portrait ? 9.5 : 9, Math.min(fitDist, 17));
+
+    // On phones the name block sits at the top, so the scene moves a bit lower
+    view.homeShiftY = portrait ? -h * 0.12 : -h * 0.03;
+
+    renderer.setSize(w, h);
+    refocus();
+    camera.updateProjectionMatrix();
+  }
+
+  /* ---------- Camera focus ---------- */
+  var focusPoint = {
+    about: function () { return orb.userData.base.clone(); },
+    ai: function () { return centerMonitor.position.clone(); },
+    ecommerce: function () { return parcels[0].userData.base.clone(); },
+    va: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
+    contact: function () { return envelope.userData.base.clone().add(V(0, 0.2, 0)); },
+    projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); }
+  };
+
+  function refocus() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (currentSection) {
+      view.lookGoal.copy(focusPoint[currentSection]());
+      view.distGoal = view.homeDist * (currentSection === "contact" ? 0.5 : 0.62);
+      if (phone) {
+        view.shiftXGoal = 0;
+        view.shiftYGoal = h * (currentSection === "projects" ? 0.37 : 0.31);  // above the bottom sheet
+      } else {
+        view.shiftXGoal = (currentSection === "projects" ? 600 : 440) / 2;      // left of the side panel
+        view.shiftYGoal = 0;
+      }
+    } else if (talking) {
+      view.lookGoal.copy(orb.userData.base).add(V(0, -0.35, 0));
+      view.distGoal = view.homeDist * 0.72;
+      view.shiftXGoal = 0;
+      view.shiftYGoal = phone ? -h * 0.05 : 0;
+    } else {
+      view.lookGoal.copy(view.homeLook);
+      view.distGoal = view.homeDist;
+      view.shiftXGoal = 0;
+      view.shiftYGoal = view.homeShiftY;
+    }
+  }
+
+  onOpen = function () { refocus(); };
+  onClose = function () { refocus(); };
+  onTalkStart = function () { refocus(); updateTalkLabel(); };
+  onTalkEnd = function () { refocus(); updateTalkLabel(); };
+
+  /* =========================================================
+     8. Floating labels
+     ========================================================= */
+  var labelsWrap = document.getElementById("labels");
+  var labelDefs = [
+    // yPhone: on phones the orb label sits under the orb, and the monitors label on the monitors
+    { section: "about", text: "Click to know more about me", obj: orb, y: 1.15, yPhone: -1.0, talk: true },
+    { section: "ai", text: "AI Automation", obj: centerMonitor, y: 0.72, yPhone: -0.6 },
+    { section: "ecommerce", text: "E-commerce", obj: function () { return parcels[0]; }, y: 0.62 },
+    { section: "va", text: "Virtual Assistant", obj: cart, y: 1.1 },
+    { section: "contact", text: "Contact", obj: envelope, y: 0.35 },
+    { section: "projects", text: "Projects", obj: holo, y: 0.72 }
+  ];
+  var talkLabel = null;
+  labelDefs.forEach(function (def) {
+    var el = document.createElement("button");
+    el.className = "label" + (def.talk ? " talk-label" : "");
+    el.textContent = def.text;
+    el.addEventListener("click", function () {
+      if (def.talk) { if (talking) stopTalk(); else startTalk(); }
+      else openSection(def.section);
+    });
+    labelsWrap.appendChild(el);
+    def.el = el;
+    if (def.talk) talkLabel = el;
+  });
+  function updateTalkLabel() {
+    talkLabel.textContent = talking ? "Speaking... click to stop" : "Click to know more about me";
+    talkLabel.classList.toggle("speaking", talking);
+  }
+
+  var tmpV = new THREE.Vector3();
+  function updateLabels() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var heroBox = hero.classList.contains("hide") ? null : hero.getBoundingClientRect();
+    labelDefs.forEach(function (def) {
+      var obj = typeof def.obj === "function" ? def.obj() : def.obj;
+      tmpV.copy(obj.position);
+      var dy = (phone && def.yPhone !== undefined) ? def.yPhone : def.y;
+      tmpV.y += dy * (obj.userData.baseScale || 1);
+      tmpV.project(camera);
+      var x = (tmpV.x * 0.5 + 0.5) * w;
+      var y = (-tmpV.y * 0.5 + 0.5) * h;
+      // Hidden while a panel is open, while talking (except the orb label),
+      // off screen, or where it would sit on the name block
+      var visible = !currentSection && (!talking || def.talk) &&
+                    tmpV.z < 1 && x > 20 && x < w - 20 && y > 70 && y < h - 10;
+      if (visible && heroBox && !def.talk &&
+          x > heroBox.left - 60 && x < heroBox.right + 60 && y > heroBox.top - 10 && y < heroBox.bottom + 30) {
+        visible = false;
+      }
+      def.el.classList.toggle("hidden", !visible);
+      def.el.classList.toggle("hover", hovered === def.section);
+      if (visible) {
+        def.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%)";
+      }
+    });
+  }
+
+  /* =========================================================
+     9. Mouse / touch
+     ========================================================= */
+  var raycaster = new THREE.Raycaster();
+  var pointer = new THREE.Vector2();
+  var hovered = null;
+  var down = null;
+  var dragging = false;
+
+  function setPointer(e) {
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  }
+  function pick() {
+    raycaster.setFromCamera(pointer, camera);
+    var hits = raycaster.intersectObjects(clickTargets, false);
+    return hits.length ? hits[0].object.userData.section : null;
+  }
+
+  canvas.addEventListener("pointermove", function (e) {
+    setPointer(e);
+    if (e.pointerType === "mouse") {
+      view.yawGoal = pointer.x * 0.3;     // look around a little following the mouse
+      hovered = pick();
+      canvas.style.cursor = hovered ? "pointer" : "default";
+    } else if (down) {
+      var dx = e.clientX - down.x;        // touch: drag to turn
+      if (Math.abs(dx) > 6) dragging = true;
+      view.yawGoal = Math.max(-0.5, Math.min(0.5, down.yaw - dx * 0.004));
+    }
+  });
+  canvas.addEventListener("pointerleave", function () {
+    hovered = null;
+    canvas.style.cursor = "default";
+  });
+  canvas.addEventListener("pointerdown", function (e) {
+    down = { x: e.clientX, y: e.clientY, yaw: view.yawGoal };
+    dragging = false;
+  });
+  canvas.addEventListener("pointerup", function (e) {
+    if (!down) return;
+    var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    down = null;
+    if (dragging || moved > 8) return;
+    setPointer(e);
+    var section = pick();
+    if (section === "about") { if (talking) stopTalk(); else startTalk(); }
+    else if (section) openSection(section);
+    else closePanel();
+  });
+
+  /* =========================================================
+     10. Animation loop
+     ========================================================= */
+  var clock = new THREE.Clock();
+  var started = false;
+  var talkLevel = 0;
+
+  function lerp(a, b, k) { return a + (b - a) * k; }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.elapsedTime * motion;
+
+    // Floating objects
+    floaters.forEach(function (f) {
+      var base = f.obj.userData.base;
+      f.obj.position.set(base.x, base.y + Math.sin(t * f.speed + f.phase) * f.amp, base.z);
+      if (f.spin) {
+        f.obj.rotation.y = t * f.spin + f.phase;
+        f.obj.rotation.x = Math.sin(t * 0.5 + f.phase) * 0.25;
+      }
+      if (f.sway) f.obj.rotation.y = -0.6 + Math.sin(t * 0.4) * f.sway;
+    });
+
+    // AI orb, with a pulse while it talks
+    talkLevel = lerp(talkLevel, talking ? 1 : 0, Math.min(1, dt * 4));
+    talkKick = Math.max(0, talkKick - dt * 4);
+    var speak = talkLevel * (0.06 + Math.abs(Math.sin(t * 9)) * 0.06 + talkKick * 0.1);
+    orbCore.scale.setScalar(1 + speak);
+    orbCore.rotation.y = t * (0.4 + talkLevel * 1.2);
+    shell.rotation.y = -t * (0.25 + talkLevel * 0.6);
+    shell.rotation.x = t * 0.15;
+    shell.scale.setScalar(1 + speak * 0.6);
+    ring1.rotation.z = t * (0.5 + talkLevel * 1.5);
+    ring2.rotation.z = -t * (0.35 + talkLevel * 1.1);
+    var pulse = 1 + Math.sin(t * 2) * 0.06 + talkLevel * (0.2 + speak * 2);
+    orbGlow.scale.set(3.2 * pulse, 3.2 * pulse, 1);
+    orbLight.intensity = 10 + Math.sin(t * 2) * 3 + talkLevel * (14 + speak * 60);
+    dots.forEach(function (dot, i) {
+      var a = t * (0.9 + i * 0.3 + talkLevel * 1.5) + i * 2.1;
+      dot.position.set(Math.cos(a) * (0.9 + i * 0.12), Math.sin(a * 1.3) * 0.35, Math.sin(a) * (0.9 + i * 0.12));
+    });
+
+    // Scrolling code on the left screen
+    codeTexture.offset.y = (t * 0.05) % 1;
+
+    // Glow for the open panel (and the orb while it talks)
+    var k = Math.min(1, dt * 3);
+    Object.keys(glowLevel).forEach(function (name) {
+      var on = currentSection === name || (name === "about" && talking);
+      glowLevel[name] = lerp(glowLevel[name], on ? 1 : 0, k);
+      var o = glowLevel[name] * glowSetup[name].strength * (0.85 + Math.sin(t * 2.4) * 0.15);
+      halos[name].forEach(function (s) { s.material.opacity = o; });
+    });
+    cardboard.emissiveIntensity = 0.6 + glowLevel.ecommerce * 0.9;
+    cartMat.emissiveIntensity = 0.7 + glowLevel.va * 1.1;
+    envGlow.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.15 + glowLevel.contact * 0.4;
+    monitorScreens.forEach(function (scr) { scr.material.color.setScalar(1 + glowLevel.ai * 0.35); });
+
+    // Hover or open: grow a little
+    Object.keys(groups).forEach(function (name) {
+      var grow = (hovered === name || currentSection === name) ? 1.08 : 1;
+      groups[name].forEach(function (g) {
+        var goal = grow * (g.userData.baseScale || 1);
+        g.scale.setScalar(lerp(g.scale.x, goal, Math.min(1, dt * 8)));
+      });
+    });
+
+    holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
+    holoScreen.material.opacity = 0.82 + Math.sin(t * 7) * 0.04 + (Math.sin(t * 23) > 0.97 ? -0.25 : 0);
+    beam.material.opacity = 0.1 + Math.sin(t * 2) * 0.03;
+    stars.rotation.y = t * 0.01;
+
+    // Camera: smooth movement toward its goals
+    var ease = Math.min(1, dt * 2.5);
+    view.yaw = lerp(view.yaw, view.yawGoal + Math.sin(t * 0.15) * 0.06, ease);
+    view.look.lerp(view.lookGoal, ease);
+    view.dist = lerp(view.dist, view.distGoal, ease);
+    view.shiftX = lerp(view.shiftX, view.shiftXGoal, ease);
+    view.shiftY = lerp(view.shiftY, view.shiftYGoal, ease);
+
+    var cp = Math.cos(view.pitch);
+    camera.position.set(
+      view.look.x + Math.sin(view.yaw) * cp * view.dist,
+      view.look.y + Math.sin(view.pitch) * view.dist,
+      view.look.z + Math.cos(view.yaw) * cp * view.dist
+    );
+    camera.lookAt(view.look);
+
+    // Shift the picture so panels and the name block don't cover the focused object
+    var W = window.innerWidth, H = window.innerHeight;
+    if (Math.abs(view.shiftX) > 0.5 || Math.abs(view.shiftY) > 0.5) {
+      camera.setViewOffset(W, H, view.shiftX, view.shiftY, W, H);
+    } else if (camera.view && camera.view.enabled) {
+      camera.clearViewOffset();
+    }
+
+    renderer.render(scene, camera);
+    updateLabels();
+
+    if (!started) {
+      started = true;
+      hideLoader();
+    }
+  }
+
+  window.addEventListener("resize", layout);
+  layout();
+  // Start the camera at its home spot
+  view.look.copy(view.lookGoal);
+  view.dist = view.distGoal;
+  view.shiftY = view.shiftYGoal;
+  animate();
+})();
