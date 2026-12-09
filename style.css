@@ -256,96 +256,287 @@ a { color: inherit; }
 }
 .talk-stop:hover { background: rgba(255, 90, 130, 0.28); }
 
-/* ============ Hologram displays (one per section, placed by data-pos) ============ */
-.panel {
+/* ============ Hologram projector (one per section, placed by data-pos) ============ */
+.holo {
+  --base-h: 92px;              /* room for the projector base under the content */
   position: fixed;
   z-index: 30;
-  padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 16px;
-  /* see-through glass with a neon edge */
-  background:
-    repeating-linear-gradient(to bottom, rgba(94, 242, 255, 0.045) 0 1px, transparent 1px 4px),
-    linear-gradient(160deg, rgba(14, 40, 96, 0.5), rgba(34, 14, 80, 0.42));
-  border: 1px solid rgba(94, 242, 255, 0.5);
-  box-shadow:
-    0 0 22px rgba(63, 169, 255, 0.35),
-    0 0 60px rgba(162, 89, 255, 0.18),
-    inset 0 0 40px rgba(63, 169, 255, 0.12);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(94, 242, 255, 0.45) transparent;
-  /* closed: folded flat, like a projection switched off */
-  opacity: 0;
+  pointer-events: none;
   visibility: hidden;
-  clip-path: inset(50% 0 50% 0 round 16px);
-  transition: opacity 0.35s ease, clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.5s;
+  transition: visibility 0s linear 0.45s;
 }
-.panel.open {
-  opacity: 1;
-  visibility: visible;
-  clip-path: inset(0 0 0 0 round 16px);
-  transition: opacity 0.35s ease, clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
-  animation: holoFlicker 2.8s ease-in-out infinite;
-}
-@keyframes holoFlicker {
-  0%, 100% { filter: brightness(1); }
-  48% { filter: brightness(1.06); }
-  50% { filter: brightness(0.94); }
-  52% { filter: brightness(1.04); }
-}
-.panel::-webkit-scrollbar { width: 6px; }
-.panel::-webkit-scrollbar-thumb { background: rgba(94, 242, 255, 0.4); border-radius: 3px; }
-
-/* Text glows a little, like light */
-.panel .section h2,
-.panel .section h3 { text-shadow: 0 0 12px rgba(94, 242, 255, 0.35); }
-.panel .section p { color: #b4bfe6; }
+.holo.open { visibility: visible; transition: visibility 0s; }
 
 /* Right side: Virtual Assistant, Projects, Sample Stores, AI Automation */
-.panel[data-pos="right"] {
-  top: 86px;
-  right: 26px;
-  bottom: 26px;
-  width: 430px;
-  transform: perspective(1400px) rotateY(-7deg);
+.holo[data-pos="right"] {
+  top: 78px; right: 14px; bottom: 6px; width: 460px;
+  transform: perspective(1400px) rotateY(-6deg);
   transform-origin: right center;
 }
-.panel[data-pos="right"].wide { width: 590px; }
-
+.holo[data-pos="right"].wide { width: 620px; }
 /* Left side: About me, E-commerce */
-.panel[data-pos="left"] {
-  top: 86px;
-  left: 26px;
-  bottom: 26px;
-  width: 430px;
-  transform: perspective(1400px) rotateY(7deg);
+.holo[data-pos="left"] {
+  top: 78px; left: 14px; bottom: 6px; width: 460px;
+  transform: perspective(1400px) rotateY(6deg);
   transform-origin: left center;
 }
-
 /* Bottom: Contact */
-.panel[data-pos="bottom"] {
-  left: 50%;
-  bottom: 26px;
-  width: min(760px, calc(100% - 52px));
-  max-height: 46vh;
-  transform: translateX(-50%) perspective(1400px) rotateX(8deg);
+.holo[data-pos="bottom"] {
+  left: 50%; bottom: 4px;
+  width: min(780px, calc(100% - 40px));
+  height: min(52vh, 500px);
+  transform: translateX(-50%) perspective(1400px) rotateX(6deg);
   transform-origin: center bottom;
 }
 
-.panel-body { padding: 0 32px 34px; }
-/* Top strip: stays put while the content scrolls under it */
+/* ---- The content: no box, just a faint see-through glow ---- */
+.panel {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 0;
+  bottom: var(--base-h);
+  z-index: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  background: radial-gradient(ellipse 90% 80% at 50% 55%,
+    rgba(5, 12, 36, 0.8), rgba(5, 12, 36, 0.6) 60%, rgba(5, 12, 36, 0.12) 100%);
+  /* edges fade out on all four sides, so there is no hard box line */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px, #000 calc(100% - 34px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 26px, #000 calc(100% - 34px), transparent 100%),
+    linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-composite: intersect;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 242, 255, 0.45) transparent;
+  /* builds up from the bottom when it opens */
+  opacity: 0;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 0.3s ease, opacity 0.25s ease;
+}
+.holo[data-pos="bottom"] .panel { top: auto; max-height: calc(100% - var(--base-h)); }
+.holo.open .panel {
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.42s, opacity 0.3s ease 0.42s;
+  animation: holoOpenFlicker 0.6s steps(1) 0.45s, holoFlicker 3.2s ease-in-out 1.3s infinite;
+}
+@keyframes holoOpenFlicker {
+  0% { filter: brightness(1.6); } 20% { filter: brightness(0.6); }
+  35% { filter: brightness(1.3); } 55% { filter: brightness(0.85); } 100% { filter: brightness(1); }
+}
+@keyframes holoFlicker {
+  0%, 100% { filter: brightness(1); }
+  48% { filter: brightness(1.06); } 50% { filter: brightness(0.93); } 52% { filter: brightness(1.04); }
+}
+.panel::-webkit-scrollbar { width: 5px; }
+.panel::-webkit-scrollbar-thumb { background: rgba(94, 242, 255, 0.4); border-radius: 3px; }
+
+/* Sharp, readable text on top of the glow */
+.panel .section h2,
+.panel .section h3 {
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 10px rgba(2, 6, 20, 0.95), 0 0 18px rgba(94, 242, 255, 0.35);
+}
+.panel .section p,
+.panel .section li,
+.panel .section .tag,
+.panel .section figcaption {
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 8px rgba(2, 6, 20, 0.95);
+}
+.panel .section p { color: #c3cdf0; }
+
+.panel-body { padding: 0 26px 30px; }
+/* Close button strip: no background, stays put while the content scrolls */
 .panel-head {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
   justify-content: flex-end;
-  padding: 12px 14px 8px;
-  background: linear-gradient(to bottom, rgba(10, 26, 64, 0.85) 60%, rgba(10, 26, 64, 0));
+  padding: 14px 10px 4px;
 }
+
+/* ---- Cone of light from the base up to the content ---- */
+.holo-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3%;
+  bottom: calc(var(--base-h) - 40px);
+  background: linear-gradient(to top, rgba(94, 242, 255, 0.4), rgba(63, 169, 255, 0.15) 32%,
+    rgba(120, 110, 255, 0.06) 72%, rgba(120, 110, 255, 0));
+  clip-path: polygon(40% 100%, 60% 100%, 100% 0, 0 0);
+  filter: blur(2px);
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  opacity: 0;
+  transition: transform 0.25s ease, opacity 0.2s ease;
+}
+.holo.open .holo-beam {
+  transform: scaleY(1);
+  opacity: 1;
+  transition: transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1) 0.1s, opacity 0.15s ease 0.1s;
+  animation: beamPulse 3.4s ease-in-out 0.6s infinite;
+}
+@keyframes beamPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
+
+/* ---- Soft glowing edges ---- */
+.holo-edge {
+  position: absolute;
+  top: 3%;
+  bottom: calc(var(--base-h) + 6px);
+  width: 2px;
+  background: linear-gradient(to bottom, rgba(94, 242, 255, 0), rgba(94, 242, 255, 0.75) 22%,
+    rgba(162, 89, 255, 0.55) 80%, rgba(162, 89, 255, 0));
+  box-shadow: 0 0 14px rgba(94, 242, 255, 0.6);
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  opacity: 0;
+  transition: transform 0.25s ease, opacity 0.2s ease;
+}
+.holo-edge-left { left: 4%; }
+.holo-edge-right { right: 4%; }
+.holo.open .holo-edge {
+  transform: scaleY(1);
+  opacity: 0.85;
+  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s, opacity 0.3s ease 0.4s;
+}
+
+/* ---- Faint moving scan lines over the content ---- */
+.holo-scan {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 0;
+  bottom: var(--base-h);
+  z-index: 2;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(94, 242, 255, 0.06) 0 1px, transparent 1px 4px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  overflow: hidden;
+}
+.holo-scan::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 70px;
+  top: -70px;
+  background: linear-gradient(to bottom, rgba(94, 242, 255, 0), rgba(94, 242, 255, 0.09), rgba(94, 242, 255, 0));
+  animation: scanSweep 5.5s linear infinite;
+}
+@keyframes scanSweep { from { top: -70px; } to { top: 100%; } }
+.holo.open .holo-scan { opacity: 1; transition: opacity 0.4s ease 0.9s; }
+
+/* ---- Small light particles rising around it ---- */
+.holo-particles {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 2%;
+  bottom: calc(var(--base-h) - 30px);
+  z-index: 2;
+  pointer-events: none;
+}
+.holo-dot {
+  position: absolute;
+  bottom: 0;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #bff8ff;
+  box-shadow: 0 0 6px #5ef2ff, 0 0 12px rgba(94, 242, 255, 0.6);
+  opacity: 0;
+  animation: dotRise var(--d) linear var(--delay) infinite;
+  animation-play-state: paused;
+}
+.holo.open .holo-dot { animation-play-state: running; }
+@keyframes dotRise {
+  0% { bottom: 0; opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { bottom: var(--h); opacity: 0; }
+}
+
+/* ---- Projector base: platform with turning rings and light pillars ---- */
+.holo-base {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 62%;
+  height: var(--base-h);
+  transform: translateX(-50%) scale(0.6);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.25s ease;
+}
+.holo.open .holo-base { opacity: 1; transform: translateX(-50%) scale(1); transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.holo-platform {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -30px;
+  height: 130px;
+  perspective: 520px;
+}
+.holo-ring,
+.holo-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotateX(74deg) rotateZ(0deg);
+}
+.holo-ring.hr1 {
+  width: 100%;
+  border: 2px solid rgba(94, 242, 255, 0.85);
+  box-shadow: 0 0 14px rgba(94, 242, 255, 0.8), inset 0 0 18px rgba(94, 242, 255, 0.45);
+  animation: ringSpin 10s linear infinite;
+}
+.holo-ring.hr2 {
+  width: 72%;
+  border: 2px dashed rgba(140, 200, 255, 0.85);
+  box-shadow: 0 0 10px rgba(63, 169, 255, 0.6);
+  animation: ringSpin 6s linear infinite reverse;
+}
+.holo-ring.hr3 {
+  width: 46%;
+  border: 3px dotted rgba(190, 150, 255, 0.9);
+  box-shadow: 0 0 10px rgba(162, 89, 255, 0.6);
+  animation: ringSpin 4s linear infinite;
+}
+.holo-core {
+  width: 34%;
+  background: radial-gradient(circle, rgba(220, 252, 255, 0.95), rgba(94, 242, 255, 0.6) 32%, rgba(63, 169, 255, 0) 70%);
+  animation: corePulse 2.2s ease-in-out infinite;
+}
+@keyframes ringSpin {
+  from { transform: translate(-50%, -50%) rotateX(74deg) rotateZ(0deg); }
+  to { transform: translate(-50%, -50%) rotateX(74deg) rotateZ(360deg); }
+}
+@keyframes corePulse { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+
+.holo-pillar {
+  position: absolute;
+  bottom: 30px;
+  width: 3px;
+  height: 46px;
+  border-radius: 2px;
+  background: linear-gradient(to top, rgba(94, 242, 255, 0.95), rgba(94, 242, 255, 0));
+  box-shadow: 0 0 8px rgba(94, 242, 255, 0.8);
+  animation: pillarPulse 2.4s ease-in-out infinite;
+}
+.holo-pillar.pl1 { left: -2%; height: 50px; }
+.holo-pillar.pl2 { left: 16%; height: 30px; bottom: 22px; animation-delay: 0.6s; }
+.holo-pillar.pl3 { right: 16%; height: 30px; bottom: 22px; animation-delay: 1.2s; }
+.holo-pillar.pl4 { right: -2%; height: 50px; animation-delay: 1.8s; }
+@keyframes pillarPulse { 0%, 100% { opacity: 0.5; transform: scaleY(0.8); } 50% { opacity: 1; transform: scaleY(1.1); } }
+
 .panel-close {
   width: 38px;
   height: 38px;
@@ -354,7 +545,7 @@ a { color: inherit; }
   line-height: 1;
   color: #bff8ff;
   border: 1px solid rgba(94, 242, 255, 0.55);
-  background: rgba(10, 30, 70, 0.6);
+  background: rgba(6, 16, 40, 0.55);
   box-shadow: 0 0 10px rgba(94, 242, 255, 0.3);
   transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
@@ -763,19 +954,19 @@ a { color: inherit; }
   .talk-stop { padding: 8px 12px; }
 
   /* Phones: every hologram floats in the lower part of the screen */
-  .panel[data-pos] {
+  .holo[data-pos] {
     top: auto;
-    left: 10px;
-    right: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 4px;
+    right: 4px;
+    bottom: max(2px, env(safe-area-inset-bottom));
     width: auto;
-    height: 60%;
-    max-height: none;
-    transform: perspective(1200px) rotateX(5deg);
-    transform-origin: center bottom;
+    height: 66%;
+    transform: none;
   }
-  .panel[data-pos].wide { width: auto; height: 70%; }
-  .panel-body { padding: 0 18px 26px; }
+  .holo[data-pos].wide { width: auto; height: 74%; }
+  .holo { --base-h: 74px; }
+  .holo[data-pos="bottom"] .panel { top: 0; max-height: none; }
+  .panel-body { padding: 0 14px 22px; }
   .panel-head { padding: 12px 12px 8px; }
   .section h2 { font-size: 23px; }
   .photo { flex-basis: 76px; width: 76px; height: 76px; }
@@ -785,6 +976,7 @@ a { color: inherit; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .panel.open, .section, #loader, .talk, .hero { transition: none; animation: none; }
+  .panel, .holo.open .panel, .section, #loader, .talk, .hero { transition: none; animation: none; }
+  .holo-ring, .holo-core, .holo-pillar, .holo-scan::after, .holo-dot, .holo.open .holo-beam { animation: none; }
   .label.talk-label { animation: none; }
 }

@@ -16,6 +16,23 @@
      1. Panels and menu (work even if 3D fails to load)
      ========================================================= */
   var panel = document.getElementById("panel");
+  var holoWrap = document.getElementById("holo");
+
+  // Small light particles rising around the hologram
+  (function () {
+    var box = document.getElementById("holo-particles");
+    var count = window.matchMedia("(max-width: 760px)").matches ? 10 : 18;
+    for (var i = 0; i < count; i++) {
+      var d = document.createElement("span");
+      d.className = "holo-dot";
+      d.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "%");
+      d.style.setProperty("--s", (2 + Math.random() * 3).toFixed(1) + "px");
+      d.style.setProperty("--d", (3 + Math.random() * 4).toFixed(2) + "s");
+      d.style.setProperty("--delay", (-Math.random() * 6).toFixed(2) + "s");
+      d.style.setProperty("--h", (45 + Math.random() * 50).toFixed(0) + "%");
+      box.appendChild(d);
+    }
+  })();
   var panelClose = document.getElementById("panel-close");
   var hero = document.getElementById("hero");
   var loader = document.getElementById("loader");
@@ -38,8 +55,15 @@
     menuButtons.forEach(function (b) {
       b.classList.toggle("active", b.dataset.section === name);
     });
-    panel.classList.toggle("wide", name === "projects");
-    panel.dataset.pos = PANEL_POS[name] || "right";
+    // replay the projection when switching from one section to another
+    if (holoWrap.classList.contains("open")) {
+      holoWrap.classList.remove("open");
+      void holoWrap.offsetWidth;
+    }
+    holoWrap.classList.toggle("wide", name === "projects");
+    holoWrap.dataset.pos = PANEL_POS[name] || "right";
+    holoWrap.classList.add("open");
+    holoWrap.setAttribute("aria-hidden", "false");
     panel.classList.add("open");
     if (name === "va") playVa(); else stopVaVoice();
     panel.setAttribute("aria-hidden", "false");
@@ -54,6 +78,8 @@
     stopVaVoice();
     panel.classList.remove("open");
     panel.setAttribute("aria-hidden", "true");
+    holoWrap.classList.remove("open");
+    holoWrap.setAttribute("aria-hidden", "true");
     menuButtons.forEach(function (b) { b.classList.remove("active"); });
     hero.classList.remove("hide");
     onClose();
@@ -1349,13 +1375,13 @@
         view.shiftXGoal = 0;
         view.shiftYGoal = h * (currentSection === "projects" ? 0.36 : 0.31);  // above the hologram
       } else if (pos === "left") {
-        view.shiftXGoal = -((panel.offsetWidth || 430) + 26) / 2;           // right of the hologram
+        view.shiftXGoal = -((holoWrap.offsetWidth || 460) + 14) / 2;        // right of the hologram
         view.shiftYGoal = 0;
       } else if (pos === "bottom") {
         view.shiftXGoal = 0;
-        view.shiftYGoal = ((panel.offsetHeight || h * 0.4) + 26) / 2;      // above the hologram
+        view.shiftYGoal = ((holoWrap.offsetHeight || h * 0.5) + 4) / 2;     // above the hologram
       } else {
-        view.shiftXGoal = ((panel.offsetWidth || 430) + 26) / 2;            // left of the hologram
+        view.shiftXGoal = ((holoWrap.offsetWidth || 460) + 14) / 2;         // left of the hologram
         view.shiftYGoal = 0;
       }
     } else if (talking) {

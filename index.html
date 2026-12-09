@@ -53,8 +53,22 @@
     <button id="talk-stop" class="talk-stop" aria-label="Stop the voice">&#9632; Stop</button>
   </div>
 
-  <!-- Hologram display for each section (scrolls inside itself) -->
-  <aside id="panel" class="panel" data-pos="right" aria-hidden="true" role="dialog">
+  <!-- Hologram projector: base, light beam, particles, and the section content floating above -->
+  <div id="holo" class="holo" data-pos="right" aria-hidden="true">
+    <div class="holo-beam"></div>
+    <div class="holo-edge holo-edge-left"></div>
+    <div class="holo-edge holo-edge-right"></div>
+    <div class="holo-scan"></div>
+    <div class="holo-particles" id="holo-particles"></div>
+    <div class="holo-base">
+      <span class="holo-pillar pl1"></span><span class="holo-pillar pl2"></span>
+      <span class="holo-pillar pl3"></span><span class="holo-pillar pl4"></span>
+      <div class="holo-platform">
+        <span class="holo-ring hr1"></span><span class="holo-ring hr2"></span><span class="holo-ring hr3"></span>
+        <span class="holo-core"></span>
+      </div>
+    </div>
+  <aside id="panel" class="panel" role="dialog">
     <div class="panel-head">
       <button class="panel-close" id="panel-close" aria-label="Close">&times;</button>
     </div>
@@ -368,6 +382,7 @@
 
     </div>
   </aside>
+  </div>
 
   <!-- Picture zoom -->
   <div id="lightbox" class="lightbox" aria-hidden="true">
