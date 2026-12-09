@@ -53,8 +53,8 @@
     <button id="talk-stop" class="talk-stop" aria-label="Stop the voice">&#9632; Stop</button>
   </div>
 
-  <!-- Section panel (scrolls inside itself) -->
-  <aside id="panel" class="panel" aria-hidden="true" role="dialog">
+  <!-- Hologram display for each section (scrolls inside itself) -->
+  <aside id="panel" class="panel" data-pos="right" aria-hidden="true" role="dialog">
     <div class="panel-head">
       <button class="panel-close" id="panel-close" aria-label="Close">&times;</button>
     </div>
@@ -339,14 +339,6 @@
         <h2>Reliable help, every day</h2>
         <p>Dependable support so you can focus on growing your business.</p>
 
-        <!-- My voice intro: gold sound-wave ring (plays images/va_intro.mp3) -->
-        <div class="va-voice">
-          <div class="va-ring">
-            <canvas id="va-ring" aria-hidden="true"></canvas>
-            <button id="va-play" class="va-play" aria-label="Play my intro"><span class="va-icon"></span></button>
-          </div>
-          <p class="va-caption" id="va-caption">Hear my intro, in my own voice</p>
-        </div>
         <ul class="list">
           <li>Cold calling</li>
           <li>Lead and data collection</li>

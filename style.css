@@ -256,41 +256,95 @@ a { color: inherit; }
 }
 .talk-stop:hover { background: rgba(255, 90, 130, 0.28); }
 
-/* ============ Section panel ============ */
+/* ============ Hologram displays (one per section, placed by data-pos) ============ */
 .panel {
   position: fixed;
-  top: 72px;
-  right: 0;
   z-index: 30;
-  width: 440px;
-  max-width: 100%;
-  height: calc(100% - 72px);
   padding: 0;
-  background: var(--glass);
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-  border-top-left-radius: 18px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
-  transform: translateX(105%);
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   overflow-y: auto;
   overscroll-behavior: contain;
+  border-radius: 16px;
+  /* see-through glass with a neon edge */
+  background:
+    repeating-linear-gradient(to bottom, rgba(94, 242, 255, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, rgba(14, 40, 96, 0.5), rgba(34, 14, 80, 0.42));
+  border: 1px solid rgba(94, 242, 255, 0.5);
+  box-shadow:
+    0 0 22px rgba(63, 169, 255, 0.35),
+    0 0 60px rgba(162, 89, 255, 0.18),
+    inset 0 0 40px rgba(63, 169, 255, 0.12);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 242, 255, 0.45) transparent;
+  /* closed: folded flat, like a projection switched off */
+  opacity: 0;
+  visibility: hidden;
+  clip-path: inset(50% 0 50% 0 round 16px);
+  transition: opacity 0.35s ease, clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.5s;
 }
-.panel.open { transform: translateX(0); }
-.panel.wide { width: 600px; }
+.panel.open {
+  opacity: 1;
+  visibility: visible;
+  clip-path: inset(0 0 0 0 round 16px);
+  transition: opacity 0.35s ease, clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+  animation: holoFlicker 2.8s ease-in-out infinite;
+}
+@keyframes holoFlicker {
+  0%, 100% { filter: brightness(1); }
+  48% { filter: brightness(1.06); }
+  50% { filter: brightness(0.94); }
+  52% { filter: brightness(1.04); }
+}
+.panel::-webkit-scrollbar { width: 6px; }
+.panel::-webkit-scrollbar-thumb { background: rgba(94, 242, 255, 0.4); border-radius: 3px; }
 
-.panel-body { padding: 0 34px 40px; }
-/* Top strip of the panel: stays put while the content scrolls under it */
+/* Text glows a little, like light */
+.panel .section h2,
+.panel .section h3 { text-shadow: 0 0 12px rgba(94, 242, 255, 0.35); }
+.panel .section p { color: #b4bfe6; }
+
+/* Right side: Virtual Assistant, Projects, Sample Stores, AI Automation */
+.panel[data-pos="right"] {
+  top: 86px;
+  right: 26px;
+  bottom: 26px;
+  width: 430px;
+  transform: perspective(1400px) rotateY(-7deg);
+  transform-origin: right center;
+}
+.panel[data-pos="right"].wide { width: 590px; }
+
+/* Left side: About me, E-commerce */
+.panel[data-pos="left"] {
+  top: 86px;
+  left: 26px;
+  bottom: 26px;
+  width: 430px;
+  transform: perspective(1400px) rotateY(7deg);
+  transform-origin: left center;
+}
+
+/* Bottom: Contact */
+.panel[data-pos="bottom"] {
+  left: 50%;
+  bottom: 26px;
+  width: min(760px, calc(100% - 52px));
+  max-height: 46vh;
+  transform: translateX(-50%) perspective(1400px) rotateX(8deg);
+  transform-origin: center bottom;
+}
+
+.panel-body { padding: 0 32px 34px; }
+/* Top strip: stays put while the content scrolls under it */
 .panel-head {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
   justify-content: flex-end;
-  padding: 14px 16px 10px;
-  background: linear-gradient(to bottom, rgba(14, 16, 36, 0.98) 70%, rgba(14, 16, 36, 0));
+  padding: 12px 14px 8px;
+  background: linear-gradient(to bottom, rgba(10, 26, 64, 0.85) 60%, rgba(10, 26, 64, 0));
 }
 .panel-close {
   width: 38px;
@@ -298,12 +352,13 @@ a { color: inherit; }
   border-radius: 50%;
   font-size: 24px;
   line-height: 1;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  background: rgba(14, 16, 36, 0.95);
-  transition: color 0.2s, border-color 0.2s;
+  color: #bff8ff;
+  border: 1px solid rgba(94, 242, 255, 0.55);
+  background: rgba(10, 30, 70, 0.6);
+  box-shadow: 0 0 10px rgba(94, 242, 255, 0.3);
+  transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
-.panel-close:hover { color: var(--text); border-color: var(--purple); }
+.panel-close:hover { color: #fff; border-color: #5ef2ff; box-shadow: 0 0 16px rgba(94, 242, 255, 0.6); }
 
 .section { display: none; animation: fadeUp 0.5s ease both; }
 .section.show { display: block; }
@@ -667,59 +722,6 @@ a { color: inherit; }
   color: var(--muted);
 }
 
-/* Virtual Assistant voice ring (dark gold) */
-.va-voice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 10px 0 18px;
-}
-.va-ring { position: relative; width: 240px; height: 240px; }
-.va-ring canvas { width: 100%; height: 100%; display: block; }
-.va-play {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 40%, #2a2110, #110c05);
-  border: 1.5px solid rgba(214, 168, 74, 0.75);
-  box-shadow: 0 0 18px rgba(201, 150, 46, 0.45), inset 0 0 12px rgba(201, 150, 46, 0.25);
-  transition: box-shadow 0.25s, transform 0.25s;
-}
-.va-play:hover { box-shadow: 0 0 28px rgba(224, 180, 90, 0.7), inset 0 0 14px rgba(201, 150, 46, 0.35); }
-.va-play:active { transform: translate(-50%, -50%) scale(0.95); }
-.va-icon {
-  display: block;
-  width: 0;
-  height: 0;
-  margin-left: 6px;
-  border-left: 19px solid #e0b45a;
-  border-top: 12px solid transparent;
-  border-bottom: 12px solid transparent;
-  filter: drop-shadow(0 0 4px rgba(224, 180, 90, 0.8));
-}
-.va-play.playing .va-icon {
-  width: 18px;
-  height: 18px;
-  margin-left: 0;
-  border: 0;
-  border-radius: 3px;
-  background: #e0b45a;
-}
-.va-play:disabled { opacity: 0.4; cursor: default; }
-.section p.va-caption {
-  margin: 4px 0 0;
-  font-size: 13px;
-  letter-spacing: 0.5px;
-  color: rgba(224, 180, 90, 0.85);
-}
-
 /* ============ Medium screens ============ */
 @media (max-width: 1180px) {
   .menu button { padding: 7px 8px; font-size: 13px; }
@@ -760,30 +762,29 @@ a { color: inherit; }
   .talk p { font-size: 15px; }
   .talk-stop { padding: 8px 12px; }
 
-  /* Panel becomes a bottom sheet that scrolls inside */
-  .panel {
+  /* Phones: every hologram floats in the lower part of the screen */
+  .panel[data-pos] {
     top: auto;
-    bottom: 0;
-    width: 100%;
-    height: 66%;
-    padding: 0;
-    border-left: 0;
-    border-radius: 22px 22px 0 0;
-    transform: translateY(105%);
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    height: 60%;
+    max-height: none;
+    transform: perspective(1200px) rotateX(5deg);
+    transform-origin: center bottom;
   }
-  .panel.open { transform: translateY(0); }
-  .panel.wide { width: 100%; height: 78%; }
-  .panel-body { padding: 0 20px 30px; padding-bottom: max(30px, env(safe-area-inset-bottom)); }
+  .panel[data-pos].wide { width: auto; height: 70%; }
+  .panel-body { padding: 0 18px 26px; }
   .panel-head { padding: 12px 12px 8px; }
   .section h2 { font-size: 23px; }
   .photo { flex-basis: 76px; width: 76px; height: 76px; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
   .gallery img { height: 110px; }
   .pill-tags span { font-size: 12px; padding: 5px 10px; }
-  .va-ring { width: 210px; height: 210px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .section, #loader, .talk, .hero { transition: none; animation: none; }
+  .panel, .panel.open, .section, #loader, .talk, .hero { transition: none; animation: none; }
   .label.talk-label { animation: none; }
 }

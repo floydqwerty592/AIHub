@@ -22,6 +22,8 @@
   var sections = document.querySelectorAll(".section");
   var menuButtons = document.querySelectorAll(".menu button");
   var currentSection = null;
+  // Where each section's hologram shows up (anything not listed: right side)
+  var PANEL_POS = { about: "left", ecommerce: "left", contact: "bottom" };
 
   // These get filled in by the 3D part (if it loads)
   var onOpen = function () {};
@@ -37,8 +39,9 @@
       b.classList.toggle("active", b.dataset.section === name);
     });
     panel.classList.toggle("wide", name === "projects");
+    panel.dataset.pos = PANEL_POS[name] || "right";
     panel.classList.add("open");
-    if (name === "va") startVaLoop(); else { stopVaVoice(); stopVaLoop(); }
+    if (name === "va") playVa(); else stopVaVoice();
     panel.setAttribute("aria-hidden", "false");
     panel.scrollTop = 0;
     hero.classList.add("hide");
@@ -49,7 +52,6 @@
     if (!currentSection) return;
     currentSection = null;
     stopVaVoice();
-    stopVaLoop();
     panel.classList.remove("open");
     panel.setAttribute("aria-hidden", "true");
     menuButtons.forEach(function (b) { b.classList.remove("active"); });
@@ -278,37 +280,21 @@
   talkStopBtn.addEventListener("click", stopTalk);
 
   /* =========================================================
-     3. Virtual Assistant voice ring
-     Plays images/va_intro.mp3 when the play button is pressed.
-     On the live site the bars follow the voice itself; when the page
-     is opened straight from the PC, the browser blocks that, so the
-     bars move on their own while the voice plays.
+     3. Virtual Assistant voice (images/va_intro.mp3)
+     Starts as soon as the Virtual Assistant opens, stops when
+     anything else is opened. The gold orb reads vaVoiceLevel()
+     to glow and pulse with the voice.
      ========================================================= */
-  var vaCanvas = document.getElementById("va-ring");
-  var vaPlayBtn = document.getElementById("va-play");
-  var vaCaption = document.getElementById("va-caption");
-  var vaG = vaCanvas.getContext("2d");
-  var VA_BARS = 72;
-  var vaLevels = new Float32Array(VA_BARS);
-  var ringGlow = 0.15;
-  var vaPlaying = false;
-  var vaRunning = false;
-  var vaSize = 0;
-  var vaAvailable = true;
-  var vaCaptionIdle = vaCaption.textContent;
-
   var vaAudio = new Audio();
-  vaAudio.preload = "metadata";
-  vaAudio.addEventListener("error", function () {
-    vaAvailable = false;
-    vaPlayBtn.disabled = true;
-    vaCaption.textContent = "Voice intro coming soon";
-    setVaPlaying(false);
-  });
-  vaAudio.addEventListener("ended", function () { setVaPlaying(false); });
+  vaAudio.preload = "auto";
+  var vaPlaying = false;
+  var vaAvailable = true;
+  vaAudio.addEventListener("error", function () { vaAvailable = false; vaPlaying = false; });
+  vaAudio.addEventListener("ended", function () { vaPlaying = false; });
   vaAudio.src = "images/va_intro.mp3";
 
-  // Reads the voice so the bars can follow it (live site only)
+  // On the live site the orb follows the voice itself. When the page is
+  // opened straight from the PC the browser blocks that, so it pulses on its own.
   var canListen = location.protocol === "http:" || location.protocol === "https:";
   var audioCtx = null, analyser = null, freq = null;
   function setupListener() {
@@ -319,122 +305,41 @@
       var src = audioCtx.createMediaElementSource(vaAudio);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.72;
+      analyser.smoothingTimeConstant = 0.7;
       src.connect(analyser);
       analyser.connect(audioCtx.destination);
       freq = new Uint8Array(analyser.frequencyBinCount);
     } catch (err) { analyser = null; }
   }
 
-  function setVaPlaying(on) {
-    vaPlaying = on;
-    vaPlayBtn.classList.toggle("playing", on);
-    vaPlayBtn.setAttribute("aria-label", on ? "Stop my intro" : "Play my intro");
-    if (vaAvailable) vaCaption.textContent = on ? "Playing my intro..." : vaCaptionIdle;
-  }
-
-  function stopVaVoice() {
-    if (!vaPlaying) return;
-    vaAudio.pause();
-    vaAudio.currentTime = 0;
-    setVaPlaying(false);
-  }
-
-  vaPlayBtn.addEventListener("click", function () {
+  function playVa() {
     if (!vaAvailable) return;
-    if (vaPlaying) { stopVaVoice(); return; }
-    stopTalk();                       // the Friday orb stops if it was talking
     setupListener();
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     vaAudio.currentTime = 0;
-    setVaPlaying(true);
+    vaPlaying = true;
     var p = vaAudio.play();
-    if (p && p.catch) p.catch(function () { setVaPlaying(false); });
-  });
-
-  function sizeVaCanvas() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var css = vaCanvas.clientWidth || 240;
-    vaCanvas.width = Math.round(css * dpr);
-    vaCanvas.height = Math.round(css * dpr);
-    vaG.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return css;
+    if (p && p.catch) p.catch(function () { vaPlaying = false; });
   }
 
-  function drawVa(ms) {
-    var s = vaSize, c = s / 2, g = vaG, i;
-    var t = ms * (reduceMotion ? 0.3 : 1);
-    var live = vaPlaying && analyser && freq;
-    if (live) analyser.getByteFrequencyData(freq);
-    var avg = 0;
-    for (i = 0; i < VA_BARS; i++) {
-      var target;
-      if (live) {
-        // mirror the voice around the ring so both sides match
-        var half = VA_BARS / 2, k = i < half ? i : VA_BARS - 1 - i;
-        var bin = 2 + Math.floor((k / half) * freq.length * 0.55);
-        target = Math.pow(freq[bin] / 255, 1.3);
-      } else if (vaPlaying) {
-        target = 0.2 + 0.6 * Math.abs(Math.sin(t * 0.009 + i * 0.7) * Math.sin(t * 0.0043 + i * 1.3)) *
-                 (0.6 + 0.4 * Math.sin(t * 0.017));
-      } else {
-        target = 0.07 + 0.05 * Math.sin(t * 0.0015 + i * 0.35);   // calm breathing
-      }
-      vaLevels[i] += (target - vaLevels[i]) * 0.25;
-      avg += vaLevels[i];
+  function stopVaVoice() {
+    if (!vaPlaying && vaAudio.paused) return;
+    vaAudio.pause();
+    vaAudio.currentTime = 0;
+    vaPlaying = false;
+  }
+
+  // 0 when quiet, up to about 1 when the voice is loud
+  function vaVoiceLevel(ms) {
+    if (!vaPlaying) return 0;
+    if (analyser && freq) {
+      analyser.getByteFrequencyData(freq);
+      var sum = 0, n = Math.min(48, freq.length);
+      for (var i = 0; i < n; i++) sum += freq[i];
+      return Math.min(1, (sum / (n * 255)) * 1.8);
     }
-    avg /= VA_BARS;
-    ringGlow += ((vaPlaying ? 0.35 + avg * 1.5 : 0.15) - ringGlow) * 0.08;
-
-    var inner = s * 0.29, maxLen = s * 0.17;
-    g.clearRect(0, 0, s, s);
-
-    // soft gold glow behind the ring
-    var rg = g.createRadialGradient(c, c, inner * 0.5, c, c, inner + maxLen * 1.5);
-    rg.addColorStop(0, "rgba(201, 150, 46, " + (0.04 + ringGlow * 0.22) + ")");
-    rg.addColorStop(0.65, "rgba(160, 110, 30, " + (0.03 + ringGlow * 0.16) + ")");
-    rg.addColorStop(1, "rgba(120, 80, 20, 0)");
-    g.fillStyle = rg;
-    g.fillRect(0, 0, s, s);
-
-    // thin inner circle
-    g.strokeStyle = "rgba(214, 168, 74, " + (0.3 + ringGlow * 0.45) + ")";
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(c, c, inner - 7, 0, Math.PI * 2);
-    g.stroke();
-
-    // the bars
-    g.lineCap = "round";
-    g.lineWidth = Math.max(2, s * 0.012);
-    g.shadowColor = "rgba(230, 175, 70, 0.9)";
-    g.shadowBlur = 4 + ringGlow * 20;
-    for (i = 0; i < VA_BARS; i++) {
-      var a = (i / VA_BARS) * Math.PI * 2 - Math.PI / 2;
-      var lv = vaLevels[i];
-      var len = 3 + lv * maxLen;
-      var cos = Math.cos(a), sin = Math.sin(a);
-      g.strokeStyle = "rgb(" + Math.round(160 + lv * 70) + "," + Math.round(115 + lv * 60) + "," + Math.round(38 + lv * 30) + ")";
-      g.beginPath();
-      g.moveTo(c + cos * inner, c + sin * inner);
-      g.lineTo(c + cos * (inner + len), c + sin * (inner + len));
-      g.stroke();
-    }
-    g.shadowBlur = 0;
+    return 0.3 + 0.45 * Math.abs(Math.sin(ms * 0.011) * Math.sin(ms * 0.0047 + 1));
   }
-
-  function vaLoop(ms) {
-    if (!vaRunning) return;
-    drawVa(ms || 0);
-    requestAnimationFrame(vaLoop);
-  }
-  function startVaLoop() {
-    vaSize = sizeVaCanvas();
-    if (vaRunning) return;
-    vaRunning = true;
-    requestAnimationFrame(vaLoop);
-  }
-  function stopVaLoop() { vaRunning = false; }
 
   function hideLoader() {
     loader.classList.add("hide");
@@ -1209,6 +1114,50 @@
     });
   });
 
+  /* ---------- Gold orb for the Virtual Assistant (shows up when it opens) ---------- */
+  var goldOrb = new THREE.Group();
+  var goldCoreMat = new THREE.MeshStandardMaterial({
+    color: 0xb8862b, emissive: 0x8a5a12, emissiveIntensity: 1.2,
+    roughness: 0.3, metalness: 0.5
+  });
+  var goldCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, isSmall ? 2 : 4), goldCoreMat);
+  goldOrb.add(goldCore);
+  var goldShell = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.5, 1)),
+    new THREE.LineBasicMaterial({ color: 0xe6bf6a, transparent: true, opacity: 0.45 })
+  );
+  goldOrb.add(goldShell);
+  var goldRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.01, 6, 96),
+    new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.85 }));
+  goldRing1.rotation.x = Math.PI / 2.3;
+  goldOrb.add(goldRing1);
+  var goldRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.007, 6, 96),
+    new THREE.MeshBasicMaterial({ color: 0xa8742a, transparent: true, opacity: 0.7 }));
+  goldRing2.rotation.x = Math.PI / 1.8;
+  goldRing2.rotation.y = 0.5;
+  goldOrb.add(goldRing2);
+  var goldGlow = makeGlow(0xc8923a, 2.6, 0.8);
+  goldOrb.add(goldGlow);
+  var goldDots = [];
+  for (var gd = 0; gd < 3; gd++) {
+    var gdot = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6),
+      new THREE.MeshBasicMaterial({ color: gd === 1 ? 0xffd88a : 0xe0b45a }));
+    gdot.add(makeGlow(0xd9a441, 0.34, 0.9));
+    goldOrb.add(gdot);
+    goldDots.push(gdot);
+  }
+  var goldLight = new THREE.PointLight(0xd9a441, 0, 8, 2);
+  goldOrb.add(goldLight);
+  // Click the gold orb to hear the intro again
+  var goldHit = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  goldHit.userData.section = "va";
+  goldOrb.add(goldHit);
+  goldOrb.visible = false;
+  goldOrb.scale.setScalar(0.001);
+  goldOrb.userData.base = V(2.2, 3.4, 0.6);
+  scene.add(goldOrb);
+  var goldLevel = 0, goldVoice = 0;
+
   /* =========================================================
      7. Layout (wide screen vs phone)
      ========================================================= */
@@ -1254,6 +1203,7 @@
       view.homeLook.set(0, 2.2, 0);
     }
     envelope.userData.base = V(1.35, 1.13, 0.55);
+    goldOrb.userData.base = portrait ? V(0.9, 5.9, 0.8) : V(2.2, 3.4, 0.6);
 
     // Pull the camera back far enough so everything fits the width
     var halfWidth = portrait ? 2.9 : 4.9;
@@ -1274,7 +1224,7 @@
     about: function () { return orb.userData.base.clone(); },
     ai: function () { return centerMonitor.position.clone(); },
     ecommerce: function () { return parcels[0].userData.base.clone(); },
-    va: function () { return vaHolo.userData.base.clone().add(V(0, -0.1, 0)); },
+    va: function () { return goldOrb.userData.base.clone(); },
     stores: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
     contact: function () { return envelope.userData.base.clone().add(V(0, 0.2, 0)); },
     projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); }
@@ -1284,12 +1234,19 @@
     var w = window.innerWidth, h = window.innerHeight;
     if (currentSection) {
       view.lookGoal.copy(focusPoint[currentSection]());
-      view.distGoal = view.homeDist * (currentSection === "contact" ? 0.5 : 0.62);
+      view.distGoal = view.homeDist * (currentSection === "contact" ? 0.5 : currentSection === "va" ? 0.48 : 0.62);
+      var pos = PANEL_POS[currentSection] || "right";
       if (phone) {
         view.shiftXGoal = 0;
-        view.shiftYGoal = h * (currentSection === "projects" ? 0.37 : 0.31);  // above the bottom sheet
+        view.shiftYGoal = h * (currentSection === "projects" ? 0.36 : 0.31);  // above the hologram
+      } else if (pos === "left") {
+        view.shiftXGoal = -((panel.offsetWidth || 430) + 26) / 2;           // right of the hologram
+        view.shiftYGoal = 0;
+      } else if (pos === "bottom") {
+        view.shiftXGoal = 0;
+        view.shiftYGoal = ((panel.offsetHeight || h * 0.4) + 26) / 2;      // above the hologram
       } else {
-        view.shiftXGoal = (currentSection === "projects" ? 600 : 440) / 2;      // left of the side panel
+        view.shiftXGoal = ((panel.offsetWidth || 430) + 26) / 2;            // left of the hologram
         view.shiftYGoal = 0;
       }
     } else if (talking) {
@@ -1489,6 +1446,35 @@
         g.scale.setScalar(lerp(g.scale.x, goal, Math.min(1, dt * 8)));
       });
     });
+
+    // Gold orb: grows in when the Virtual Assistant opens, glows with the voice
+    goldLevel = lerp(goldLevel, currentSection === "va" ? 1 : 0, Math.min(1, dt * 4));
+    goldVoice = lerp(goldVoice, vaVoiceLevel(performance.now()), Math.min(1, dt * 12));
+    var goldOn = goldLevel > 0.01;
+    goldOrb.visible = goldOn;
+    var hitAt = clickTargets.indexOf(goldHit);
+    if (goldOn && hitAt < 0) clickTargets.push(goldHit);
+    if (!goldOn && hitAt >= 0) clickTargets.splice(hitAt, 1);
+    if (goldOn) {
+      var gb = goldOrb.userData.base;
+      goldOrb.position.set(gb.x, gb.y + Math.sin(t * 1.1) * 0.08, gb.z);
+      goldOrb.scale.setScalar(Math.max(0.001, goldLevel * (1 + goldVoice * 0.12)));
+      goldCore.rotation.y = t * (0.5 + goldVoice * 1.5);
+      goldShell.rotation.y = -t * (0.3 + goldVoice * 0.8);
+      goldShell.rotation.x = t * 0.15;
+      goldShell.scale.setScalar(1 + goldVoice * 0.1);
+      goldRing1.rotation.z = t * (0.6 + goldVoice * 1.6);
+      goldRing2.rotation.z = -t * (0.4 + goldVoice * 1.2);
+      goldCoreMat.emissiveIntensity = 1.2 + goldVoice * 2.8;
+      var gp = 1 + Math.sin(t * 2) * 0.05 + goldVoice * 0.7;
+      goldGlow.scale.set(2.6 * gp, 2.6 * gp, 1);
+      goldGlow.material.opacity = 0.55 + goldVoice * 0.45;
+      goldLight.intensity = goldLevel * (6 + goldVoice * 34);
+      goldDots.forEach(function (dot, i) {
+        var a = t * (1 + i * 0.3 + goldVoice * 2) + i * 2.1;
+        dot.position.set(Math.cos(a) * (0.72 + i * 0.1), Math.sin(a * 1.3) * 0.3, Math.sin(a) * (0.72 + i * 0.1));
+      });
+    }
 
     holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
     vaHolo.rotation.y = -0.45 + Math.sin(t * 0.35) * 0.15;
