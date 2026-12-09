@@ -622,9 +622,54 @@ a { color: inherit; }
   border: 1px solid var(--line);
 }
 
+/* Sample Stores gallery */
+.stores {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+.store-slot {
+  margin: 0;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(120, 110, 255, 0.07);
+}
+.store-slot img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: block;
+}
+/* Empty slot until a screenshot is added */
+.store-slot.empty::before {
+  content: "Screenshot coming soon";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  border: 1px dashed rgba(130, 140, 255, 0.45);
+  background: radial-gradient(circle at 50% 40%, rgba(63, 169, 255, 0.12), rgba(162, 89, 255, 0.05) 70%);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 8px;
+}
+.store-slot figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 /* ============ Medium screens ============ */
 @media (max-width: 1180px) {
-  .menu button { padding: 7px 9px; font-size: 13px; }
+  .menu button { padding: 7px 8px; font-size: 13px; }
   .hero { left: 28px; max-width: 360px; }
 }
 

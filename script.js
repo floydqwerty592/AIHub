@@ -91,6 +91,8 @@
 
   // Hide any picture that is missing, so no broken boxes show
   function hideMissing(img) {
+    var slot = img.closest(".store-slot");
+    if (slot) { slot.classList.add("empty"); img.style.display = "none"; return; }
     img.style.display = "none";
     var gallery = img.closest(".gallery");
     if (gallery && !Array.prototype.some.call(gallery.querySelectorAll("img"), function (i) {
@@ -740,7 +742,7 @@
     floaters.push({ obj: p, amp: 0.15, speed: 0.7 + i * 0.15, phase: i * 2.1, spin: 0.25 + i * 0.1 });
   });
 
-  /* ---------- Shopping cart (Virtual Assistant) ---------- */
+  /* ---------- Shopping basket (Sample Stores) ---------- */
   var cart = new THREE.Group();
   var cartMat = new THREE.MeshStandardMaterial({
     color: 0x9fc9ff, emissive: BLUE, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.3
@@ -813,7 +815,7 @@
 
   var cartHit = hitBox(1.6, 1.3, 0.9);
   cartHit.position.set(-0.1, 0.3, 0);
-  register("va", cart, cartHit);
+  register("stores", cart, cartHit);
   scene.add(cart);
   floaters.push({ obj: cart, amp: 0.13, speed: 0.75, phase: 1.3, spin: 0, sway: 0.25 });
 
@@ -922,6 +924,81 @@
   scene.add(holo);
   floaters.push({ obj: holo, amp: 0.08, speed: 0.8, phase: 2.6, spin: 0 });
 
+  /* ---------- Hologram person with a headset (Virtual Assistant) ---------- */
+  var vaHolo = new THREE.Group();
+  var vaFill = new THREE.MeshBasicMaterial({
+    color: BLUE, transparent: true, opacity: 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  var vaWire = new THREE.LineBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.55 });
+
+  // Shoulders and chest
+  var bustPts = [[0, -0.5], [0.36, -0.5], [0.43, -0.42], [0.44, -0.3], [0.38, -0.2],
+                 [0.22, -0.12], [0.1, -0.06], [0.085, 0.04], [0, 0.06]]
+    .map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+  var bust = new THREE.Mesh(new THREE.LatheGeometry(bustPts, isSmall ? 16 : 24), vaFill);
+  bust.scale.set(1, 1, 0.62);
+  vaHolo.add(bust);
+  var bustLines = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.LatheGeometry(bustPts, 12)), vaWire);
+  bustLines.scale.copy(bust.scale);
+  vaHolo.add(bustLines);
+
+  // Head
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), vaFill);
+  head.scale.set(0.92, 1.08, 0.95);
+  head.position.y = 0.23;
+  vaHolo.add(head);
+  var headLines = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(0.17, 10, 7)), vaWire);
+  headLines.scale.copy(head.scale);
+  headLines.position.copy(head.position);
+  vaHolo.add(headLines);
+
+  // Headset: band, ear cups and microphone
+  var setMat = new THREE.MeshBasicMaterial({ color: PURPLE });
+  var band = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.016, 6, 24, Math.PI), setMat);
+  band.position.y = 0.23;
+  vaHolo.add(band);
+  [-1, 1].forEach(function (side) {
+    var cup = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 16), setMat);
+    cup.rotation.z = Math.PI / 2;
+    cup.position.set(side * 0.19, 0.23, 0);
+    vaHolo.add(cup);
+  });
+  vaHolo.add(rod(V(-0.2, 0.2, 0.02), V(-0.16, 0.11, 0.12), 0.01, setMat));
+  vaHolo.add(rod(V(-0.16, 0.11, 0.12), V(-0.06, 0.09, 0.17), 0.01, setMat));
+  var micTip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
+  micTip.position.set(-0.06, 0.09, 0.17);
+  micTip.add(makeGlow(BLUE, 0.25, 0.9));
+  vaHolo.add(micTip);
+
+  var vaGlow = makeGlow(BLUE, 2.0, 0.3);
+  vaGlow.position.z = -0.08;
+  vaHolo.add(vaGlow);
+
+  // Small projector underneath, same as the Projects screen
+  var vaProjector = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.05, 20), darker);
+  vaProjector.position.y = -0.8;
+  vaHolo.add(vaProjector);
+  var vaRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.011, 6, 32), new THREE.MeshBasicMaterial({ color: CYAN }));
+  vaRing.rotation.x = Math.PI / 2;
+  vaRing.position.y = -0.77;
+  vaHolo.add(vaRing);
+  var vaBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.5, 0.12, 0.26, 24, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: CYAN, transparent: true, opacity: 0.12,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  vaBeam.position.y = -0.63;
+  vaHolo.add(vaBeam);
+
+  var vaHit = hitBox(1.0, 1.4, 0.6);
+  vaHit.position.y = -0.15;
+  register("va", vaHolo, vaHit);
+  scene.add(vaHolo);
+  floaters.push({ obj: vaHolo, amp: 0.07, speed: 0.9, phase: 1.1, spin: 0 });
+
   /* ---------- Background stars ---------- */
   var starCount = isSmall ? 180 : 500;
   var starPos = new Float32Array(starCount * 3);
@@ -950,7 +1027,8 @@
     about:     { groups: [orb], color: 0x6a5cff, size: 4.6, strength: 0.75 },
     ecommerce: { groups: parcels, color: BLUE, size: 2.2, strength: 0.7 },
     ai:        { groups: groups.ai, color: BLUE, size: 3.4, strength: 0.45 },
-    va:        { groups: [cart], color: BLUE, size: 3.6, strength: 0.6 },
+    va:        { groups: [vaHolo], color: BLUE, size: 2.6, strength: 0.65 },
+    stores:    { groups: [cart], color: BLUE, size: 3.6, strength: 0.6 },
     contact:   { groups: [envelope], color: PURPLE, size: 1.9, strength: 0.85 },
     projects:  { groups: [holo], color: CYAN, size: 3.4, strength: 0.5 }
   };
@@ -962,7 +1040,7 @@
     halos[name] = cfg.groups.map(function (g) {
       var s = makeGlow(cfg.color, cfg.size, 0);
       if (name === "ai") s.position.z = -0.12;
-      if (name === "va") s.position.y = 0.25;
+      if (name === "stores") s.position.y = 0.25;
       if (name === "projects") s.position.z = -0.08;
       g.add(s);
       return s;
@@ -986,7 +1064,9 @@
     var aspect = w / h;
     var portrait = aspect < 0.9;
     phone = w <= 760;
-    holo.userData.baseScale = portrait ? 0.8 : 1;
+    holo.userData.baseScale = portrait ? 0.62 : 0.8;
+    vaHolo.userData.baseScale = portrait ? 0.72 : 0.9;
+    cart.userData.baseScale = portrait ? 0.7 : 0.85;
 
     camera.fov = portrait ? 55 : 42;
     camera.aspect = aspect;
@@ -997,16 +1077,18 @@
       parcels[0].userData.base = V(-1.55, 4.75, -0.2);
       parcels[1].userData.base = V(-2.2, 3.95, 0.4);
       parcels[2].userData.base = V(-1.15, 5.45, -0.6);
-      cart.userData.base = V(1.75, 4.7, 0.1);
-      holo.userData.base = V(0, 6.75, -1.0);
+      vaHolo.userData.base = V(1.75, 6.7, -0.8);
+      holo.userData.base = V(1.8, 5.12, -0.6);
+      cart.userData.base = V(2.0, 3.58, 0.1);
       view.homeLook.set(0, 3.45, 0);
     } else {
       orb.userData.base = V(0, 3.5, -0.3);
       parcels[0].userData.base = V(-3.6, 1.75, 0.45);
       parcels[1].userData.base = V(-4.15, 0.95, 1.1);
       parcels[2].userData.base = V(-2.8, 2.45, -0.45);
-      cart.userData.base = V(3.55, 2.1, 0.4);
-      holo.userData.base = V(2.75, 4.0, -1.3);
+      vaHolo.userData.base = V(3.4, 4.25, -1.3);
+      holo.userData.base = V(3.1, 2.55, -0.7);
+      cart.userData.base = V(3.5, 0.95, 0.5);
       view.homeLook.set(0, 2.2, 0);
     }
     envelope.userData.base = V(1.35, 1.13, 0.55);
@@ -1030,7 +1112,8 @@
     about: function () { return orb.userData.base.clone(); },
     ai: function () { return centerMonitor.position.clone(); },
     ecommerce: function () { return parcels[0].userData.base.clone(); },
-    va: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
+    va: function () { return vaHolo.userData.base.clone().add(V(0, -0.1, 0)); },
+    stores: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
     contact: function () { return envelope.userData.base.clone().add(V(0, 0.2, 0)); },
     projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); }
   };
@@ -1074,7 +1157,8 @@
     { section: "about", text: "Click to know more about me", obj: orb, y: 1.15, yPhone: -1.0, talk: true },
     { section: "ai", text: "AI Automation", obj: centerMonitor, y: 0.72, yPhone: -0.6 },
     { section: "ecommerce", text: "E-commerce", obj: function () { return parcels[0]; }, y: 0.62 },
-    { section: "va", text: "Virtual Assistant", obj: cart, y: 1.1 },
+    { section: "va", text: "Virtual Assistant", obj: vaHolo, y: 0.6 },
+    { section: "stores", text: "Sample Stores", obj: cart, y: 0.85 },
     { section: "contact", text: "Contact", obj: envelope, y: 0.35 },
     { section: "projects", text: "Projects", obj: holo, y: 0.72 }
   ];
@@ -1231,7 +1315,7 @@
       halos[name].forEach(function (s) { s.material.opacity = o; });
     });
     cardboard.emissiveIntensity = 0.6 + glowLevel.ecommerce * 0.9;
-    cartMat.emissiveIntensity = 0.7 + glowLevel.va * 1.1;
+    cartMat.emissiveIntensity = 0.7 + glowLevel.stores * 1.1;
     envGlow.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.15 + glowLevel.contact * 0.4;
     monitorScreens.forEach(function (scr) { scr.material.color.setScalar(1 + glowLevel.ai * 0.35); });
 
@@ -1245,6 +1329,9 @@
     });
 
     holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
+    vaHolo.rotation.y = -0.45 + Math.sin(t * 0.35) * 0.15;
+    vaFill.opacity = 0.2 + Math.sin(t * 6) * 0.03 + (Math.sin(t * 19 + 1) > 0.97 ? -0.12 : 0);
+    vaBeam.material.opacity = 0.1 + Math.sin(t * 2 + 1) * 0.03;
     holoScreen.material.opacity = 0.82 + Math.sin(t * 7) * 0.04 + (Math.sin(t * 23) > 0.97 ? -0.25 : 0);
     beam.material.opacity = 0.1 + Math.sin(t * 2) * 0.03;
     stars.rotation.y = t * 0.01;
