@@ -259,6 +259,8 @@
     return talkLines.map(function (l) { var s = sum / total; sum += l.length + 1; return s; });
   })();
   function playAudio(run) {
+    setupFridayListener();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     introAudio.currentTime = 0;
     introAudio.ontimeupdate = function () {
       if (run !== talkRun || !introAudio.duration) return;
@@ -297,11 +299,17 @@
   // opened straight from the PC the browser blocks that, so it pulses on its own.
   var canListen = location.protocol === "http:" || location.protocol === "https:";
   var audioCtx = null, analyser = null, freq = null;
+  function getAudioCtx() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    return audioCtx;
+  }
   function setupListener() {
     if (!canListen || analyser) return;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
+      getAudioCtx();
       var src = audioCtx.createMediaElementSource(vaAudio);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
@@ -327,6 +335,34 @@
     vaAudio.pause();
     vaAudio.currentTime = 0;
     vaPlaying = false;
+  }
+
+  // Friday's voice file (intro.mp3) gets the same listener
+  var fridayAnalyser = null, fridayFreq = null;
+  function setupFridayListener() {
+    if (!canListen || fridayAnalyser || !introAudio) return;
+    try {
+      getAudioCtx();
+      var src = audioCtx.createMediaElementSource(introAudio);
+      fridayAnalyser = audioCtx.createAnalyser();
+      fridayAnalyser.fftSize = 256;
+      fridayAnalyser.smoothingTimeConstant = 0.7;
+      src.connect(fridayAnalyser);
+      fridayAnalyser.connect(audioCtx.destination);
+      fridayFreq = new Uint8Array(fridayAnalyser.frequencyBinCount);
+    } catch (err) { fridayAnalyser = null; }
+  }
+  // 0 when quiet, up to about 1 when Friday's voice is loud
+  function fridayVoiceLevel(ms) {
+    if (!talking) return 0;
+    if (fridayAnalyser && fridayFreq && introAudio && !introAudio.paused) {
+      fridayAnalyser.getByteFrequencyData(fridayFreq);
+      var sum = 0, n = Math.min(48, fridayFreq.length);
+      for (var i = 0; i < n; i++) sum += fridayFreq[i];
+      return Math.min(1, (sum / (n * 255)) * 1.8);
+    }
+    // browser voice, or the page opened straight from the PC
+    return Math.min(1, 0.22 + talkKick * 0.35 + 0.3 * Math.abs(Math.sin(ms * 0.012) * Math.sin(ms * 0.005 + 2)));
   }
 
   // 0 when quiet, up to about 1 when the voice is loud
@@ -735,30 +771,74 @@
 
   /* ---------- AI orb (About) ---------- */
   var orb = new THREE.Group();
-  var orbCore = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.42, isSmall ? 2 : 4),
-    new THREE.MeshStandardMaterial({
-      color: 0x7a6bff, emissive: 0x4a5cff, emissiveIntensity: 1.3,
-      roughness: 0.25, metalness: 0.3
-    })
-  );
-  orb.add(orbCore);
-
-  var shell = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.62, 1)),
-    new THREE.LineBasicMaterial({ color: 0xb08cff, transparent: true, opacity: 0.45 })
-  );
-  orb.add(shell);
-
-  var ringMat = new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.85 });
-  var ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.012, 6, 96), ringMat);
-  ring1.rotation.x = Math.PI / 2.3;
-  orb.add(ring1);
-  var ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.008, 6, 96),
-    new THREE.MeshBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.7 }));
-  ring2.rotation.x = Math.PI / 1.8;
-  ring2.rotation.y = 0.5;
-  orb.add(ring2);
+  // Thousands of small glowing points that breathe, and ripple with Friday's voice
+  var FRIDAY_COUNT = isSmall ? 2600 : 6000;
+  var fPos = new Float32Array(FRIDAY_COUNT * 3);
+  var fRand = new Float32Array(FRIDAY_COUNT);
+  var fTone = new Float32Array(FRIDAY_COUNT);
+  var golden = Math.PI * (3 - Math.sqrt(5));
+  for (var fi = 0; fi < FRIDAY_COUNT; fi++) {
+    var fr;
+    var fy = 1 - (fi / (FRIDAY_COUNT - 1)) * 2;        // spread evenly over the sphere
+    var fRad = Math.sqrt(1 - fy * fy);
+    var fTh = golden * fi;
+    if (Math.random() < 0.72) fr = 0.55 * (0.97 + Math.random() * 0.06);   // the surface
+    else fr = 0.55 * Math.cbrt(Math.random()) * 0.92;                       // some inside, for depth
+    fPos[fi * 3] = Math.cos(fTh) * fRad * fr;
+    fPos[fi * 3 + 1] = fy * fr;
+    fPos[fi * 3 + 2] = Math.sin(fTh) * fRad * fr;
+    fRand[fi] = Math.random();
+    fTone[fi] = Math.random();
+  }
+  var fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+  fGeo.setAttribute("aRand", new THREE.BufferAttribute(fRand, 1));
+  fGeo.setAttribute("aTone", new THREE.BufferAttribute(fTone, 1));
+  var fridayMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uLevel: { value: 0 },
+      uSize: { value: 0.037 },
+      uScale: { value: 400 },
+      uBlue: { value: new THREE.Color(BLUE) },
+      uPurple: { value: new THREE.Color(PURPLE) }
+    },
+    vertexShader: [
+      "uniform float uTime; uniform float uLevel; uniform float uSize; uniform float uScale;",
+      "attribute float aRand; attribute float aTone;",
+      "varying float vTone; varying float vAlpha;",
+      "void main() {",
+      "  vec3 n = normalize(position + 1e-5);",
+      "  float breath = 0.035 * sin(uTime * 0.9 + aRand * 6.2832);",
+      "  float wave = sin(n.x * 6.0 + uTime * 3.1) * sin(n.y * 5.0 - uTime * 2.6) * sin(n.z * 7.0 + uTime * 2.2);",
+      "  float shimmer = sin(uTime * 9.0 + aRand * 25.0);",
+      "  float ripple = uLevel * (0.38 * wave + 0.12 * shimmer);",
+      "  vec3 p = position * (1.0 + breath + ripple);",
+      "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+      "  gl_Position = projectionMatrix * mv;",
+      "  gl_PointSize = uSize * (0.55 + aRand * 0.9) * (1.0 + uLevel * 0.7) * uScale / -mv.z;",
+      "  vTone = aTone;",
+      "  vAlpha = 0.7 + 0.3 * uLevel;",
+      "}"
+    ].join("\n"),
+    fragmentShader: [
+      "uniform vec3 uBlue; uniform vec3 uPurple; uniform float uLevel;",
+      "varying float vTone; varying float vAlpha;",
+      "void main() {",
+      "  float d = length(gl_PointCoord - 0.5);",
+      "  if (d > 0.5) discard;",
+      "  float a = smoothstep(0.5, 0.0, d);",
+      "  vec3 col = mix(uBlue, uPurple, vTone);",
+      "  col = mix(col, vec3(1.0), smoothstep(0.85, 1.0, vTone) * 0.6);",
+      "  gl_FragColor = vec4(col * (1.0 + uLevel * 0.9), a * vAlpha);",
+      "}"
+    ].join("\n"),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  var fridayPoints = new THREE.Points(fGeo, fridayMat);
+  orb.add(fridayPoints);
 
   var orbGlow = makeGlow(0x6a5cff, 3.2, 0.9);
   orb.add(orbGlow);
@@ -1116,36 +1196,64 @@
 
   /* ---------- Gold orb for the Virtual Assistant (shows up when it opens) ---------- */
   var goldOrb = new THREE.Group();
-  var goldCoreMat = new THREE.MeshStandardMaterial({
-    color: 0xb8862b, emissive: 0x8a5a12, emissiveIntensity: 1.2,
-    roughness: 0.3, metalness: 0.5
+  // Bright core
+  var goldCoreBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
+  goldOrb.add(goldCoreBall);
+  var goldCoreGlow = makeGlow(0xffc760, 1.0, 1);
+  goldOrb.add(goldCoreGlow);
+
+  // Layers of small hexagons around the core, each layer turning its own way
+  function hexShell(radius, count, size, color, opacity) {
+    var pts = [], up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(1, 0, 0);
+    for (var h = 0; h < count; h++) {
+      var y = 1 - (h + 0.5) / count * 2, rr = Math.sqrt(1 - y * y), th = golden * h * 1.7;
+      var n = new THREE.Vector3(Math.cos(th) * rr, y, Math.sin(th) * rr).normalize();
+      var u = new THREE.Vector3().crossVectors(Math.abs(n.y) > 0.9 ? side : up, n).normalize();
+      var v = new THREE.Vector3().crossVectors(n, u);
+      var c = n.clone().multiplyScalar(radius), corners = [];
+      for (var k = 0; k < 6; k++) {
+        var a = k * Math.PI / 3;
+        corners.push(c.clone().addScaledVector(u, Math.cos(a) * size).addScaledVector(v, Math.sin(a) * size));
+      }
+      for (k = 0; k < 6; k++) pts.push(corners[k], corners[(k + 1) % 6]);
+    }
+    return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+  }
+  var goldShells = [
+    hexShell(0.27, 14, 0.06, 0xffd27a, 0.9),
+    hexShell(0.43, 30, 0.065, 0xd9a441, 0.6),
+    hexShell(0.6, 56, 0.06, 0xa8742a, 0.45)
+  ];
+  goldShells.forEach(function (sh) { goldOrb.add(sh); });
+
+  // Thin data lines, with bright pulses flowing in to the core
+  var DATA_LINES = isSmall ? 18 : 28, PULSES = 3, DATA_OUT = 1.15, DATA_IN = 0.14;
+  var dataDirs = [], linePts = [];
+  for (var dl = 0; dl < DATA_LINES; dl++) {
+    var dd = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
+    dataDirs.push(dd);
+    linePts.push(dd.clone().multiplyScalar(DATA_OUT), dd.clone().multiplyScalar(DATA_IN));
+  }
+  goldOrb.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(linePts),
+    new THREE.LineBasicMaterial({ color: 0xc8923a, transparent: true, opacity: 0.16,
+      blending: THREE.AdditiveBlending, depthWrite: false })));
+  var pulsePos = new Float32Array(DATA_LINES * PULSES * 3);
+  var pulseGeo = new THREE.BufferGeometry();
+  pulseGeo.setAttribute("position", new THREE.BufferAttribute(pulsePos, 3));
+  var pulseMat = new THREE.PointsMaterial({
+    color: 0xffd88a, size: 0.06, map: glowTexture, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false
   });
-  var goldCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, isSmall ? 2 : 4), goldCoreMat);
-  goldOrb.add(goldCore);
-  var goldShell = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.5, 1)),
-    new THREE.LineBasicMaterial({ color: 0xe6bf6a, transparent: true, opacity: 0.45 })
-  );
-  goldOrb.add(goldShell);
-  var goldRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.01, 6, 96),
-    new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.85 }));
-  goldRing1.rotation.x = Math.PI / 2.3;
-  goldOrb.add(goldRing1);
-  var goldRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.007, 6, 96),
-    new THREE.MeshBasicMaterial({ color: 0xa8742a, transparent: true, opacity: 0.7 }));
-  goldRing2.rotation.x = Math.PI / 1.8;
-  goldRing2.rotation.y = 0.5;
-  goldOrb.add(goldRing2);
+  goldOrb.add(new THREE.Points(pulseGeo, pulseMat));
+  var dataOffsets = [];
+  for (var dp = 0; dp < DATA_LINES * PULSES; dp++) dataOffsets.push(Math.random());
+  var dataFlow = 0;
+
   var goldGlow = makeGlow(0xc8923a, 2.6, 0.8);
   goldOrb.add(goldGlow);
-  var goldDots = [];
-  for (var gd = 0; gd < 3; gd++) {
-    var gdot = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6),
-      new THREE.MeshBasicMaterial({ color: gd === 1 ? 0xffd88a : 0xe0b45a }));
-    gdot.add(makeGlow(0xd9a441, 0.34, 0.9));
-    goldOrb.add(gdot);
-    goldDots.push(gdot);
-  }
   var goldLight = new THREE.PointLight(0xd9a441, 0, 8, 2);
   goldOrb.add(goldLight);
   // Click the gold orb to hear the intro again
@@ -1215,6 +1323,7 @@
     view.homeShiftY = portrait ? -h * 0.12 : -h * 0.03;
 
     renderer.setSize(w, h);
+    fridayMat.uniforms.uScale.value = renderer.domElement.height / 2;
     refocus();
     camera.updateProjectionMatrix();
   }
@@ -1384,6 +1493,7 @@
   var clock = new THREE.Clock();
   var started = false;
   var talkLevel = 0;
+  var fridayVoice = 0;
 
   function lerp(a, b, k) { return a + (b - a) * k; }
 
@@ -1406,14 +1516,12 @@
     // AI orb, with a pulse while it talks
     talkLevel = lerp(talkLevel, talking ? 1 : 0, Math.min(1, dt * 4));
     talkKick = Math.max(0, talkKick - dt * 4);
-    var speak = talkLevel * (0.06 + Math.abs(Math.sin(t * 9)) * 0.06 + talkKick * 0.1);
-    orbCore.scale.setScalar(1 + speak);
-    orbCore.rotation.y = t * (0.4 + talkLevel * 1.2);
-    shell.rotation.y = -t * (0.25 + talkLevel * 0.6);
-    shell.rotation.x = t * 0.15;
-    shell.scale.setScalar(1 + speak * 0.6);
-    ring1.rotation.z = t * (0.5 + talkLevel * 1.5);
-    ring2.rotation.z = -t * (0.35 + talkLevel * 1.1);
+    fridayVoice = lerp(fridayVoice, fridayVoiceLevel(performance.now()), Math.min(1, dt * 12));
+    var speak = talkLevel * 0.04 + fridayVoice * 0.12;
+    fridayMat.uniforms.uTime.value = t;
+    fridayMat.uniforms.uLevel.value = Math.max(fridayVoice, talkLevel * 0.15);
+    fridayPoints.rotation.y = t * (0.12 + talkLevel * 0.35);
+    fridayPoints.rotation.x = Math.sin(t * 0.2) * 0.25;
     var pulse = 1 + Math.sin(t * 2) * 0.06 + talkLevel * (0.2 + speak * 2);
     orbGlow.scale.set(3.2 * pulse, 3.2 * pulse, 1);
     orbLight.intensity = 10 + Math.sin(t * 2) * 3 + talkLevel * (14 + speak * 60);
@@ -1459,21 +1567,33 @@
       var gb = goldOrb.userData.base;
       goldOrb.position.set(gb.x, gb.y + Math.sin(t * 1.1) * 0.08, gb.z);
       goldOrb.scale.setScalar(Math.max(0.001, goldLevel * (1 + goldVoice * 0.12)));
-      goldCore.rotation.y = t * (0.5 + goldVoice * 1.5);
-      goldShell.rotation.y = -t * (0.3 + goldVoice * 0.8);
-      goldShell.rotation.x = t * 0.15;
-      goldShell.scale.setScalar(1 + goldVoice * 0.1);
-      goldRing1.rotation.z = t * (0.6 + goldVoice * 1.6);
-      goldRing2.rotation.z = -t * (0.4 + goldVoice * 1.2);
-      goldCoreMat.emissiveIntensity = 1.2 + goldVoice * 2.8;
+      // core pulses with the voice
+      goldCoreBall.scale.setScalar(1 + goldVoice * 0.9 + Math.sin(t * 3) * 0.05);
+      var cg = 1.0 * (1 + goldVoice * 1.6 + Math.sin(t * 3) * 0.08);
+      goldCoreGlow.scale.set(cg, cg, 1);
+      // hexagon layers turn, faster when the voice is loud
+      var spin = 1 + goldVoice * 1.5;
+      goldShells[0].rotation.set(t * 0.2, t * 0.6 * spin, 0);
+      goldShells[1].rotation.set(-t * 0.15, -t * 0.4 * spin, t * 0.1);
+      goldShells[2].rotation.set(t * 0.08, t * 0.22 * spin, -t * 0.06);
+      // data pulses flow in to the core, faster with the voice
+      dataFlow += dt * (0.35 + goldVoice * 1.8);
+      for (var li = 0; li < DATA_LINES; li++) {
+        for (var pi = 0; pi < PULSES; pi++) {
+          var idx = li * PULSES + pi;
+          var prog = (dataFlow + dataOffsets[idx] + pi / PULSES) % 1;
+          var rad = DATA_OUT + (DATA_IN - DATA_OUT) * prog;
+          pulsePos[idx * 3] = dataDirs[li].x * rad;
+          pulsePos[idx * 3 + 1] = dataDirs[li].y * rad;
+          pulsePos[idx * 3 + 2] = dataDirs[li].z * rad;
+        }
+      }
+      pulseGeo.attributes.position.needsUpdate = true;
+      pulseMat.size = 0.05 + goldVoice * 0.04;
       var gp = 1 + Math.sin(t * 2) * 0.05 + goldVoice * 0.7;
       goldGlow.scale.set(2.6 * gp, 2.6 * gp, 1);
       goldGlow.material.opacity = 0.55 + goldVoice * 0.45;
       goldLight.intensity = goldLevel * (6 + goldVoice * 34);
-      goldDots.forEach(function (dot, i) {
-        var a = t * (1 + i * 0.3 + goldVoice * 2) + i * 2.1;
-        dot.position.set(Math.cos(a) * (0.72 + i * 0.1), Math.sin(a * 1.3) * 0.3, Math.sin(a) * (0.72 + i * 0.1));
-      });
     }
 
     holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
