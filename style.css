@@ -667,6 +667,59 @@ a { color: inherit; }
   color: var(--muted);
 }
 
+/* Virtual Assistant voice ring (dark gold) */
+.va-voice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0 18px;
+}
+.va-ring { position: relative; width: 240px; height: 240px; }
+.va-ring canvas { width: 100%; height: 100%; display: block; }
+.va-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #2a2110, #110c05);
+  border: 1.5px solid rgba(214, 168, 74, 0.75);
+  box-shadow: 0 0 18px rgba(201, 150, 46, 0.45), inset 0 0 12px rgba(201, 150, 46, 0.25);
+  transition: box-shadow 0.25s, transform 0.25s;
+}
+.va-play:hover { box-shadow: 0 0 28px rgba(224, 180, 90, 0.7), inset 0 0 14px rgba(201, 150, 46, 0.35); }
+.va-play:active { transform: translate(-50%, -50%) scale(0.95); }
+.va-icon {
+  display: block;
+  width: 0;
+  height: 0;
+  margin-left: 6px;
+  border-left: 19px solid #e0b45a;
+  border-top: 12px solid transparent;
+  border-bottom: 12px solid transparent;
+  filter: drop-shadow(0 0 4px rgba(224, 180, 90, 0.8));
+}
+.va-play.playing .va-icon {
+  width: 18px;
+  height: 18px;
+  margin-left: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #e0b45a;
+}
+.va-play:disabled { opacity: 0.4; cursor: default; }
+.section p.va-caption {
+  margin: 4px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  color: rgba(224, 180, 90, 0.85);
+}
+
 /* ============ Medium screens ============ */
 @media (max-width: 1180px) {
   .menu button { padding: 7px 8px; font-size: 13px; }
@@ -727,6 +780,7 @@ a { color: inherit; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
   .gallery img { height: 110px; }
   .pill-tags span { font-size: 12px; padding: 5px 10px; }
+  .va-ring { width: 210px; height: 210px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -38,6 +38,7 @@
     });
     panel.classList.toggle("wide", name === "projects");
     panel.classList.add("open");
+    if (name === "va") startVaLoop(); else { stopVaVoice(); stopVaLoop(); }
     panel.setAttribute("aria-hidden", "false");
     panel.scrollTop = 0;
     hero.classList.add("hide");
@@ -47,6 +48,8 @@
   function closePanel() {
     if (!currentSection) return;
     currentSection = null;
+    stopVaVoice();
+    stopVaLoop();
     panel.classList.remove("open");
     panel.setAttribute("aria-hidden", "true");
     menuButtons.forEach(function (b) { b.classList.remove("active"); });
@@ -273,6 +276,165 @@
   }
 
   talkStopBtn.addEventListener("click", stopTalk);
+
+  /* =========================================================
+     3. Virtual Assistant voice ring
+     Plays images/va_intro.mp3 when the play button is pressed.
+     On the live site the bars follow the voice itself; when the page
+     is opened straight from the PC, the browser blocks that, so the
+     bars move on their own while the voice plays.
+     ========================================================= */
+  var vaCanvas = document.getElementById("va-ring");
+  var vaPlayBtn = document.getElementById("va-play");
+  var vaCaption = document.getElementById("va-caption");
+  var vaG = vaCanvas.getContext("2d");
+  var VA_BARS = 72;
+  var vaLevels = new Float32Array(VA_BARS);
+  var ringGlow = 0.15;
+  var vaPlaying = false;
+  var vaRunning = false;
+  var vaSize = 0;
+  var vaAvailable = true;
+  var vaCaptionIdle = vaCaption.textContent;
+
+  var vaAudio = new Audio();
+  vaAudio.preload = "metadata";
+  vaAudio.addEventListener("error", function () {
+    vaAvailable = false;
+    vaPlayBtn.disabled = true;
+    vaCaption.textContent = "Voice intro coming soon";
+    setVaPlaying(false);
+  });
+  vaAudio.addEventListener("ended", function () { setVaPlaying(false); });
+  vaAudio.src = "images/va_intro.mp3";
+
+  // Reads the voice so the bars can follow it (live site only)
+  var canListen = location.protocol === "http:" || location.protocol === "https:";
+  var audioCtx = null, analyser = null, freq = null;
+  function setupListener() {
+    if (!canListen || analyser) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      var src = audioCtx.createMediaElementSource(vaAudio);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.72;
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      freq = new Uint8Array(analyser.frequencyBinCount);
+    } catch (err) { analyser = null; }
+  }
+
+  function setVaPlaying(on) {
+    vaPlaying = on;
+    vaPlayBtn.classList.toggle("playing", on);
+    vaPlayBtn.setAttribute("aria-label", on ? "Stop my intro" : "Play my intro");
+    if (vaAvailable) vaCaption.textContent = on ? "Playing my intro..." : vaCaptionIdle;
+  }
+
+  function stopVaVoice() {
+    if (!vaPlaying) return;
+    vaAudio.pause();
+    vaAudio.currentTime = 0;
+    setVaPlaying(false);
+  }
+
+  vaPlayBtn.addEventListener("click", function () {
+    if (!vaAvailable) return;
+    if (vaPlaying) { stopVaVoice(); return; }
+    stopTalk();                       // the Friday orb stops if it was talking
+    setupListener();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    vaAudio.currentTime = 0;
+    setVaPlaying(true);
+    var p = vaAudio.play();
+    if (p && p.catch) p.catch(function () { setVaPlaying(false); });
+  });
+
+  function sizeVaCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var css = vaCanvas.clientWidth || 240;
+    vaCanvas.width = Math.round(css * dpr);
+    vaCanvas.height = Math.round(css * dpr);
+    vaG.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return css;
+  }
+
+  function drawVa(ms) {
+    var s = vaSize, c = s / 2, g = vaG, i;
+    var t = ms * (reduceMotion ? 0.3 : 1);
+    var live = vaPlaying && analyser && freq;
+    if (live) analyser.getByteFrequencyData(freq);
+    var avg = 0;
+    for (i = 0; i < VA_BARS; i++) {
+      var target;
+      if (live) {
+        // mirror the voice around the ring so both sides match
+        var half = VA_BARS / 2, k = i < half ? i : VA_BARS - 1 - i;
+        var bin = 2 + Math.floor((k / half) * freq.length * 0.55);
+        target = Math.pow(freq[bin] / 255, 1.3);
+      } else if (vaPlaying) {
+        target = 0.2 + 0.6 * Math.abs(Math.sin(t * 0.009 + i * 0.7) * Math.sin(t * 0.0043 + i * 1.3)) *
+                 (0.6 + 0.4 * Math.sin(t * 0.017));
+      } else {
+        target = 0.07 + 0.05 * Math.sin(t * 0.0015 + i * 0.35);   // calm breathing
+      }
+      vaLevels[i] += (target - vaLevels[i]) * 0.25;
+      avg += vaLevels[i];
+    }
+    avg /= VA_BARS;
+    ringGlow += ((vaPlaying ? 0.35 + avg * 1.5 : 0.15) - ringGlow) * 0.08;
+
+    var inner = s * 0.29, maxLen = s * 0.17;
+    g.clearRect(0, 0, s, s);
+
+    // soft gold glow behind the ring
+    var rg = g.createRadialGradient(c, c, inner * 0.5, c, c, inner + maxLen * 1.5);
+    rg.addColorStop(0, "rgba(201, 150, 46, " + (0.04 + ringGlow * 0.22) + ")");
+    rg.addColorStop(0.65, "rgba(160, 110, 30, " + (0.03 + ringGlow * 0.16) + ")");
+    rg.addColorStop(1, "rgba(120, 80, 20, 0)");
+    g.fillStyle = rg;
+    g.fillRect(0, 0, s, s);
+
+    // thin inner circle
+    g.strokeStyle = "rgba(214, 168, 74, " + (0.3 + ringGlow * 0.45) + ")";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(c, c, inner - 7, 0, Math.PI * 2);
+    g.stroke();
+
+    // the bars
+    g.lineCap = "round";
+    g.lineWidth = Math.max(2, s * 0.012);
+    g.shadowColor = "rgba(230, 175, 70, 0.9)";
+    g.shadowBlur = 4 + ringGlow * 20;
+    for (i = 0; i < VA_BARS; i++) {
+      var a = (i / VA_BARS) * Math.PI * 2 - Math.PI / 2;
+      var lv = vaLevels[i];
+      var len = 3 + lv * maxLen;
+      var cos = Math.cos(a), sin = Math.sin(a);
+      g.strokeStyle = "rgb(" + Math.round(160 + lv * 70) + "," + Math.round(115 + lv * 60) + "," + Math.round(38 + lv * 30) + ")";
+      g.beginPath();
+      g.moveTo(c + cos * inner, c + sin * inner);
+      g.lineTo(c + cos * (inner + len), c + sin * (inner + len));
+      g.stroke();
+    }
+    g.shadowBlur = 0;
+  }
+
+  function vaLoop(ms) {
+    if (!vaRunning) return;
+    drawVa(ms || 0);
+    requestAnimationFrame(vaLoop);
+  }
+  function startVaLoop() {
+    vaSize = sizeVaCanvas();
+    if (vaRunning) return;
+    vaRunning = true;
+    requestAnimationFrame(vaLoop);
+  }
+  function stopVaLoop() { vaRunning = false; }
 
   function hideLoader() {
     loader.classList.add("hide");
