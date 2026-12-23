@@ -8,7 +8,7 @@
   <meta name="description" content="Floyd, E-commerce and AI Automation Specialist from Bataan, Philippines. Amazon product research, Shopify store builds, AI automation and virtual assistant work.">
   <meta name="theme-color" content="#05060f">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
     <canvas id="intro-canvas"></canvas>
     <p id="intro-title">E-commerce and AI Automation Specialist</p>
   </div>
-  <script src="intro.js"></script>
+  <script src="intro.js?v=8"></script>
 
   <!-- 3D scene goes here -->
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -61,6 +61,8 @@
 
   <!-- Floyd's timeline (folder "timeline"). Scrolling on the desk goes through the monitor into it. -->
   <iframe id="timeline" class="tl-frame" title="Floyd's timeline" tabindex="-1" aria-hidden="true"></iframe>
+  <!-- Friday stays at the side on the timeline. Click to talk, from anywhere. -->
+  <button type="button" id="buddy" class="buddy" aria-label="Talk to Friday"><canvas id="buddy-orb" aria-hidden="true"></canvas><span id="buddy-label"></span></button>
   <button type="button" id="tour-hint" class="tour-hint"><span></span><b>Scroll to explore</b></button>
   <div id="tour-flash" class="tour-flash" aria-hidden="true"></div>
 
@@ -499,7 +501,7 @@
 
   <!-- 3D: Three JS (plain script, works by double-clicking the file) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-  <script src="lab.js"></script>
-  <script src="script.js"></script>
+  <script src="lab.js?v=8"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>

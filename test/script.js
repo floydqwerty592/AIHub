@@ -380,6 +380,50 @@
   var NO_ANSWER = "I'm not sure about that one. I can tell you about Floyd's Amazon work, Shopify stores, AI automations and experience, or you can ask him directly through Contact.";
   var SECTION_NAMES = { about: "About me", projects: "Projects", stores: "Sample Stores", ecommerce: "E-commerce",
                         ai: "AI Automation", va: "Virtual Assistant", lab: "3D Lab", contact: "Contact" };
+  // Friday as a guide: words -> a place on the timeline [stop, how far into it]. First match wins.
+  var PLACES = [
+    [/product viewer|spin the product|headphone/i, "lab", 0.6],
+    [/automation map/i, "lab", 0.38],
+    [/\b3 ?-?d\b|\blab\b|galaxy|milky way/i, "lab", 0.15],
+    [/vape ?lyf|vape ?life/i, "ecommerce", 0.61],
+    [/baby needs|baby store/i, "ecommerce", 0.76],
+    [/eden'?s? ?motions?/i, "ecommerce", 0.9],
+    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "ecommerce", 0.61],
+    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.07],
+    [/virtual assist|\bv\.?a\.?\b|customer (service|support)|admin work|data entry/i, "va", 0.25],
+    [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.18],
+    [/result|project|portfolio|\bworks?\b/i, "ai", 0.91],
+    [/contact|\bhire\b|e-?mail|upwork|online ?jobs|reach (him|floyd)/i, "contact", 0.75],
+    [/20(16|17|18|19)|teach|esl/i, "years", 0.19],
+    [/202[01]|real estate|cold call/i, "years", 0.44],
+    [/about (him|floyd)|history|experience|background|journey|story|timeline|career|2022/i, "years", 0.19]
+  ];
+  var WANTS = /\b(show|see|seeing|view|watch|look(ing)? at|take (me|us)|bring (me|us)|go (back )?to|go(ing)? (over )?there|open|jump|where (is|are|can)|visit|check( out)?|(know|hear|learn|tell me) (a bit |a little )?more|more (about|on|of)|walk (me|us)|guide (me|us)|navigate|move to|scroll to|explore|(i)?pakita|patingin|tingnan|makita|dalhin|punta|pumunta)\b/i;
+  function findPlace(q) {
+    for (var i = 0; i < PLACES.length; i++) if (PLACES[i][0].test(q)) return { id: PLACES[i][1], u: PLACES[i][2] };
+    return null;
+  }
+  // Where the visitor asks to go, or null for an ordinary question
+  function wantedPlace(q) {
+    var clean = q.replace(/[?.!,]/g, " ").replace(/\b(please|hey|hi|ok(ay)?|friday|now|thanks?|can you|could you)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (/^(next|continue|keep going|go on|move on|go next|next (one|part|stop)|scroll( down)?)$/i.test(clean)) return { step: 1 };
+    if (/^((go )?back|previous|go up|scroll up|last one)$/i.test(clean)) return { step: -1 };
+    if (/^(start over|restart|show (me|us) around|(give me |take me on |start )?(a |the )?tour|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "years", u: 0.03 };
+    if (/\b(home|the desk|main page|main screen)$/i.test(clean) && /\b(go|back|take|return|show)\b/i.test(clean)) return { desk: true };
+    var p = findPlace(clean);
+    if (!p) return null;
+    var short = clean.split(" ").length <= 3 && !/^(what|who|how|why|when|does|do|is|can|did|has)\b/i.test(clean);
+    return short || WANTS.test(clean) ? p : null;
+  }
+  // The same places by the names Friday's server uses
+  var TAGS = { amazon: ["ecommerce", 0.18], stores: ["ecommerce", 0.61], vapelyf: ["ecommerce", 0.61], baby: ["ecommerce", 0.76], edens: ["ecommerce", 0.9],
+               automation: ["ai", 0.07], projects: ["ai", 0.91], va: ["va", 0.25], lab: ["lab", 0.15], map: ["lab", 0.38], product: ["lab", 0.6],
+               years: ["years", 0.19], contact: ["contact", 0.75] };
+  function tagOf(p) { for (var k in TAGS) if (p && TAGS[k][0] === p.id && Math.abs(TAGS[k][1] - p.u) < 0.001) return k; return p ? p.id : ""; }
+  var onScreen = function () { return currentSection ? SECTION_NAMES[currentSection] : "the opening scene, Floyd's 3D desk"; };
+  var guideTo = function () { return false; };     // set by the timeline further down
+  var onTimeline = function () { return false; };
+
   var CHIPS = ["What can Floyd do?", "Tell me about his AI automations", "Show me stores he built", "How do I hire him?"];
 
   var chatBox = document.getElementById("chat");
@@ -446,7 +490,8 @@
     chatBox.classList.add("show");
     chatBox.setAttribute("aria-hidden", "false");
     hero.classList.add("hide");
-    if (!chatLog.children.length) addLine("friday", "That's the short version. What would you like to know about Floyd?");
+    if (!chatLog.children.length) addLine("friday", onTimeline() ? "Hi, I'm Friday. Ask me anything about Floyd, or tell me what you want to see and I'll take you there." :
+      "That's the short version. What would you like to know about Floyd?");
     setState(IDLE_TEXT);
     if (!isSmall && !voiceMode) chatInput.focus();
   }
@@ -550,7 +595,7 @@
   }
 
   // Ask the AI server; use the ready-made answers when there is none or it fails
-  function getReply(q) {
+  function getReply(q, going) {
     var local = matchAnswer(q);
     var ready = local ? local.a : NO_ANSWER;
     if (!FRIDAY_URL || !window.fetch) {
@@ -561,14 +606,14 @@
     return fetch(FRIDAY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chatHistory.slice(-7) }),
+      body: JSON.stringify({ messages: chatHistory.slice(-7), at: onScreen(), going: going }),
       signal: stop ? stop.signal : undefined
     }).then(function (r) {
       if (!r.ok) throw new Error("status " + r.status);
       return r.json();
     }).then(function (d) {
       if (!d || typeof d.reply !== "string" || !d.reply.trim()) throw new Error("empty");
-      return { text: d.reply.trim(), pass: d.pass };
+      return { text: d.reply.trim(), pass: d.pass, go: d.go };
     }).catch(function () { return { text: ready }; }).then(function (r) { clearTimeout(timer); return r; });
   }
 
@@ -586,22 +631,36 @@
     chatGo.hidden = true;
     // wake the sound up while we are still inside the visitor's click (phones need this)
     if (FRIDAY_URL && getAudioCtx().state === "suspended") audioCtx.resume();
+    // "show me his Shopify work": go there while the answer is on its way
+    var place = wantedPlace(q);
+    var going = place ? guideTo(place) : false;
+    if (going && (place.step || place.desk)) {
+      chatHistory.pop();
+      setState(IDLE_TEXT);
+      if (voiceMode && spoken) setTimeout(function () { if (run === askRun && chatting) startListening(true); }, 900);
+      return;
+    }
     setState("Thinking", "thinking");
-    getReply(q).then(function (r) {
+    getReply(q, going ? tagOf(place) : "").then(function (r) {
       if (run !== askRun) return;
+      if (!going && TAGS[r.go]) going = guideTo({ id: TAGS[r.go][0], u: TAGS[r.go][1] });
       var text = r.text;
       chatHistory.push({ role: "assistant", content: text });
       var line = addLine("friday", text);
       var hit = matchAnswer(q);
-      if (hit && hit.s) {
+      var spot = findPlace(q);
+      if (hit && hit.s && !(going && onTimeline())) {
+        var there = onTimeline() && spot;
+        var name = there ? "Take me there" : "Open " + SECTION_NAMES[hit.s];
+        var act = function () { if (!there || !guideTo(spot)) openSection(hit.s); chatGo.hidden = true; };
         var b = document.createElement("button");
         b.type = "button";
         b.className = "chat-open";
-        b.textContent = "Open " + SECTION_NAMES[hit.s];
-        b.addEventListener("click", function () { openSection(hit.s); });
+        b.textContent = name;
+        b.addEventListener("click", act);
         line.appendChild(b);
-        chatGo.textContent = "Open " + SECTION_NAMES[hit.s];
-        chatGo.onclick = function () { openSection(hit.s); };
+        chatGo.textContent = name;
+        chatGo.onclick = act;
         chatGo.hidden = false;
       }
       chatLog.scrollTop = chatLog.scrollHeight;
@@ -622,9 +681,18 @@
     var me = rec;
     rec.lang = "en-US";
     rec.interimResults = true;
-    var heard = "";
+    var heard = "", quiet = null;
+    // Don't wait for the browser to notice the silence: answer as soon as the visitor stops talking
+    function answerNow() {
+      if (me !== rec || !heard.trim()) return;
+      listening = false; rec = null;
+      try { me.abort(); } catch (err) { /* already stopped */ }
+      ask(heard, true);
+    }
     rec.onresult = function (e) {
       if (me !== rec) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(answerNow, e.results.length && e.results[e.results.length - 1].isFinal ? 250 : 1200);
       heard = Array.prototype.map.call(e.results, function (r) { return r[0].transcript; }).join(" ");
       chatInput.value = heard;
       talkKick = 1;
@@ -660,6 +728,7 @@
   // The orb itself is a talk button while the questions are open
   function orbTap() {
     if (talking) { stopTalk(); openChat(); }
+    else if (!chatting && onTimeline()) { openChat(); if (Rec) startListening(true); }
     else if (!chatting) startTalk();
     else if (listening) { try { rec.stop(); } catch (err) { stopListening(); } }
     else if (speaking) { stopSpeaking(); askRun++; setState(IDLE_TEXT); }
@@ -1863,7 +1932,12 @@
   onClose = function () { if (lab) lab.stopTour(); labNav.classList.remove("show"); refocus(); backToTimeline(); };
   onTalkStart = function () { refocus(); updateTalkLabel(); };
   onTalkEnd = function () { refocus(); updateTalkLabel(); backToTimeline(); };
-  onChatChange = function () { refocus(); updateTalkLabel(); backToTimeline(); };
+  onChatChange = function () {
+    refocus();
+    updateTalkLabel();
+    backToTimeline();
+    if (inTimeline && !chatting) frameBox.contentWindow.focus();
+  };
 
   /* =========================================================
      8. Floating labels
@@ -2088,25 +2162,40 @@
   var tourFlash = document.getElementById("tour-flash");
   var dive = 0, diveGoal = 0;         // 0 = desk, 1 = at the monitor
   var inTimeline = false, comeBack = false, timelineState = "off", flash = 0, wheelSum = 0;
+  var goPlace = null;                 // where Friday is taking the visitor from the desk
+  onTimeline = function () { return inTimeline; };
+  var deskScreen = onScreen;
+  onScreen = function () { return inTimeline ? "his timeline, " + (buddy.at || "the start") : deskScreen(); };
+  guideTo = function (p) {
+    if (timelineState === "failed" || currentSection) return false;
+    if (p.desk) { if (inTimeline) leaveTimeline(false); return true; }
+    if (inTimeline) { tellTimeline(p.step ? { type: "step", by: p.step } : { type: "jump", id: p.id, u: p.u }); return true; }
+    if (p.step) return false;
+    loadTimeline();
+    goPlace = p;
+    diveGoal = 1;
+    return true;
+  };
 
   function tellTimeline(m) { m.portfolio = true; frameBox.contentWindow.postMessage(m, "*"); }
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html#in";
+    frameBox.src = "timeline/index.html?v=8#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") &&
       timelineState !== "failed" && !(window.FloydIntro && window.FloydIntro.covering);
   }
-  function enterTimeline(how, id) {
+  function enterTimeline(how, id, u) {
     inTimeline = true;
     comeBack = false;
     frameBox.classList.add("show");
     frameBox.setAttribute("aria-hidden", "false");
     document.body.classList.add("in-timeline");
-    tellTimeline({ type: how, id: id });
-    frameBox.contentWindow.focus();
+    tellTimeline({ type: how, id: id, u: u });
+    if (!chatting) frameBox.contentWindow.focus();
+    buddyStart();
     flash = 0;
     tourFlash.style.opacity = 0;
   }
@@ -2115,6 +2204,7 @@
     inTimeline = false;
     comeBack = !!stay;
     tellTimeline({ type: "pause" });
+    goPlace = null;
     frameBox.classList.remove("show");
     frameBox.setAttribute("aria-hidden", "true");
     document.body.classList.remove("in-timeline");
@@ -2134,13 +2224,15 @@
     if (e.source !== frameBox.contentWindow || !e.data || !e.data.timeline) return;
     var m = e.data;
     if (m.type === "ready") timelineState = "ready";
-    else if (m.type === "failed") { timelineState = "failed"; diveGoal = 0; }
+    else if (m.type === "failed") { timelineState = "failed"; diveGoal = 0; goPlace = null; }
     else if (!inTimeline) return;
+    else if (m.type === "at") { buddy.vel = m.vel; buddy.end = m.end; buddy.ex = m.x; buddy.ey = m.y; buddy.at = m.on; if (Math.abs(m.vel) > 0.05) buddy.still = performance.now(); }
+    else if (m.type === "back" && m.esc && chatting) { tellTimeline({ type: "wake" }); closeChat(); }
     else if (m.type === "back") leaveTimeline(false);
     else if (m.type === "open" && document.querySelector('.section[data-section="' + m.section + '"]')) {
       if (m.which) labWanted = m.which;
       openSection(m.section);
-    } else if (m.type === "talk") { leaveTimeline(true); startTalk(); }
+    } else if (m.type === "talk") { if (!chatting || (!listening && !speaking)) orbTap(); }
   });
   // get it ready quietly once the desk is showing
   (function waitForDesk() {
@@ -2170,7 +2262,8 @@
   var diveLook = new THREE.Vector3(), diveTo = new THREE.Vector3();
   // Moves the camera into the monitor. Returns how far it is (0 to 1).
   function updateDive(dt) {
-    if (!deskFree() && !inTimeline) diveGoal = 0;
+    if (goPlace && (!chatting || currentSection)) goPlace = null;
+    if (!deskFree() && !inTimeline && !goPlace) diveGoal = 0;
     var speed = diveGoal ? (reduceMotion ? 3 : 0.75) : 1.3;
     dive = diveGoal > dive ? Math.min(diveGoal, dive + dt * speed) : Math.max(diveGoal, dive - dt * speed);
     var k = dive * dive * (3 - 2 * dive);
@@ -2187,9 +2280,141 @@
     hero.classList.toggle("away", dive > 0.06);
     tourHint.classList.toggle("show", deskFree() && (dive < 0.04 || (dive > 0.9 && !ready)));
     tourHint.lastChild.textContent = dive > 0.9 && !ready ? "Loading the timeline" : isSmall ? "Swipe up to explore" : "Scroll to explore";
-    if (dive >= 1 && ready && !inTimeline) enterTimeline("start");
+    if (dive >= 1 && ready && !inTimeline) {
+      if (goPlace) { var g = goPlace; goPlace = null; enterTimeline("jump", g.id, g.u); }
+      else enterTimeline("start");
+    }
     return k;
   }
+
+  /* ---------- Friday at the side of the timeline ----------
+     He is there on every stop, leans with the scroll, moves with his voice and
+     flies into the big orb at the end. Click him to talk. */
+  var buddy = { el: document.getElementById("buddy"), c: document.getElementById("buddy-orb"), label: document.getElementById("buddy-label"),
+                vel: 0, end: 0, ex: 0, ey: 0, y: 0, lean: 0, on: false, still: 0, nudges: 0, since: 0, last: 0, t: 0, sparks: [] };
+  (function () {
+    var n = isSmall ? 520 : 900, ga = Math.PI * (3 - Math.sqrt(5)), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    buddy.c.width = buddy.c.height = 240 * dpr;
+    buddy.g = buddy.c.getContext("2d");
+    buddy.g.scale(dpr, dpr);
+    buddy.pts = [];
+    for (var i = 0; i < n; i++) {
+      var y = 1 - (i / (n - 1)) * 2, q = Math.sqrt(1 - y * y), stray = i % 11 === 0;
+      buddy.pts.push([Math.cos(ga * i) * q, y, Math.sin(ga * i) * q, stray ? 1.06 + Math.random() * 0.3 : 1]);
+    }
+    buddy.bins = [];
+    for (var c = 0; c < 6; c++) for (var a = 0; a < 5; a++) {
+      var k = c / 5, r = k < 0.5 ? lerp(46, 150, k * 2) : lerp(150, 248, k * 2 - 1), g = k < 0.5 ? lerp(96, 70, k * 2) : lerp(70, 176, k * 2 - 1);
+      buddy.bins.push({ color: "rgba(" + Math.round(r) + "," + Math.round(g) + ",255," + (0.16 + a * 0.21).toFixed(2) + ")", p: [] });
+    }
+  })();
+  function buddyDraw(dt) {
+    var g = buddy.g, t = buddy.t, lv = fridayVoice, R = (isSmall ? 23 : 31) * (1 + talkLevel * 0.08 + lv * 0.16), C = 120;
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, 240, 240);
+    var halo = g.createRadialGradient(C, C, R * 0.5, C, C, Math.min(118, R * (2.5 + lv * 1.1)));
+    halo.addColorStop(0, "rgba(140,90,255," + (0.42 + lv * 0.35).toFixed(3) + ")");
+    halo.addColorStop(0.4, "rgba(110,70,255,0.13)");
+    halo.addColorStop(1, "rgba(90,70,255,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 240, 240);
+    var heart = g.createRadialGradient(C, C, 0, C, C, R);
+    heart.addColorStop(0, "rgba(9,4,34,0.94)");
+    heart.addColorStop(0.72, "rgba(20,9,66,0.9)");
+    heart.addColorStop(1, "rgba(110,62,250,0.55)");
+    g.fillStyle = heart;
+    g.beginPath(); g.arc(C, C, R * 0.97, 0, 6.2832); g.fill();
+    g.globalCompositeOperation = "lighter";
+    // sparks left behind while scrolling
+    if (Math.abs(buddy.vel) > 0.12 && buddy.sparks.length < 34 && motion === 1) for (var s = 0; s < 2; s++) {
+      var a0 = Math.random() * 6.28;
+      buddy.sparks.push({ x: C + Math.cos(a0) * R * 0.8, y: C + Math.sin(a0) * R * 0.8, vx: (Math.random() - 0.5) * 22, vy: buddy.vel * 46 + (Math.random() - 0.5) * 20, l: 1 });
+    }
+    buddy.sparks = buddy.sparks.filter(function (p) {
+      p.l -= dt * 1.25; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.l <= 0) return false;
+      g.fillStyle = "rgba(190,150,255," + (p.l * 0.8).toFixed(2) + ")";
+      g.fillRect(p.x, p.y, 1.9, 1.9);
+      return true;
+    });
+    var ry = t * (0.3 + talkLevel * 0.35), cy = Math.cos(ry), sy = Math.sin(ry), rx = 0.35 + buddy.lean * 0.5, cx = Math.cos(rx), sx = Math.sin(rx);
+    var amp = 0.05 + talkLevel * 0.05 + lv * 0.34;
+    buddy.bins.forEach(function (b) { b.p.length = 0; });
+    for (var i = 0; i < buddy.pts.length; i++) {
+      var q = buddy.pts[i], X = q[0], Y = q[1], Z = q[2];
+      var w = Math.sin(X * 3.1 + t * 0.7 + 1.6 * Math.sin(Y * 2.3 - t * 0.5)) * 0.5 + Math.sin(Y * 4.3 - t * 0.6 + 1.4 * Math.sin(Z * 3.1 + t * 0.4)) * 0.35 + Math.sin(Z * 6.7 + X * 4 + t) * 0.15;
+      var k = R * q[3] * (1 + amp * w), x = X * cy + Z * sy, z = -X * sy + Z * cy, y2 = Y * cx - z * sx, z2 = Y * sx + z * cx;
+      if (z2 < -0.12) continue;
+      var rim = 1 - z2, bright = q[3] > 1 ? 0.3 : 0.16 + 0.62 * Math.max(0, Math.min(1, (w + 0.35) / 1.2)) + 0.5 * rim * rim;
+      var col = Math.max(0, Math.min(5, Math.round((w + 0.55) / 1.35 * 5))), al = Math.max(0, Math.min(4, Math.floor(bright * 5)));
+      buddy.bins[col * 5 + al].p.push(C + x * k, C - y2 * k, (0.95 + 0.7 * Math.max(0, w)) * (isSmall ? 1.05 : 1.2));
+    }
+    buddy.bins.forEach(function (b) {
+      if (!b.p.length) return;
+      g.fillStyle = b.color;
+      for (var j = 0; j < b.p.length; j += 3) { var d = b.p[j + 2]; g.fillRect(b.p[j] - d / 2, b.p[j + 1] - d / 2, d, d); }
+    });
+    // rings: blue ripples while he listens, a running arc while he thinks
+    g.lineWidth = 1.6;
+    if (listening) for (var h = 0; h < 2; h++) {
+      var f = (t * 0.7 + h * 0.5) % 1;
+      g.strokeStyle = "rgba(126,226,255," + ((1 - f) * 0.8).toFixed(3) + ")";
+      g.beginPath(); g.arc(C, C, R * (1.25 + f * 0.95), 0, 6.2832); g.stroke();
+    }
+    if (chatting && chatBox.dataset.mode === "thinking") {
+      g.strokeStyle = "rgba(210,180,255,0.9)";
+      g.beginPath(); g.arc(C, C, R * 1.42, t * 4.2, t * 4.2 + 1.9); g.stroke();
+    }
+  }
+  function buddyFrame(now) {
+    if (!inTimeline) { buddy.on = false; return; }
+    requestAnimationFrame(buddyFrame);
+    var dt = Math.min(0.05, Math.max(0, (now - buddy.last) / 1000)), w = window.innerWidth, h = window.innerHeight, phone = w <= 760;
+    buddy.last = now;
+    buddy.t += dt * motion;
+    talkLevel = lerp(talkLevel, talking || speaking ? 1 : listening ? 0.6 : 0, Math.min(1, dt * 4));
+    talkKick = Math.max(0, talkKick - dt * 4);
+    fridayVoice = lerp(fridayVoice, fridayVoiceLevel(performance.now()), Math.min(1, dt * 12));
+    buddy.lean = lerp(buddy.lean, Math.max(-1, Math.min(1, buddy.vel * 0.9)) * motion, Math.min(1, dt * 5));
+    var e = buddy.end * buddy.end * (3 - 2 * buddy.end);
+    var x0 = phone ? w - 48 : w - 92, y0 = phone ? 122 : h - 96;
+    var x = lerp(x0, buddy.ex * w, e) + Math.sin(buddy.t * 0.7) * 3, y = lerp(y0, buddy.ey * h, e) + Math.sin(buddy.t * 1.1) * 5 + buddy.lean * (phone ? 16 : 34) * (1 - e);
+    buddy.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+    buddy.c.style.setProperty("--big", (1 + e * 1.6).toFixed(3));
+    buddy.c.style.opacity = Math.max(0, 1 - Math.max(0, e - 0.55) / 0.4).toFixed(3);
+    buddy.el.classList.toggle("end", e > 0.5);
+    if (e < 0.98) buddyDraw(dt);
+    if (fridayVoice > 0.004 || buddy.sent) { buddy.sent = fridayVoice > 0.004; tellTimeline({ type: "voice", level: fridayVoice }); }
+    // the small label: what he is doing, or an offer when the visitor has stopped for a while
+    var idle = now - buddy.still, text = "";
+    if (chatting) {
+      text = listening ? "Listening" : speaking ? "" : chatBox.dataset.mode === "thinking" ? "Thinking" : chatState.textContent !== IDLE_TEXT ? chatState.textContent : voiceMode ? "Click me to talk" : "";
+    } else if (now - buddy.since < 9000) text = "Click me anytime to ask";
+    else if (idle > 22000 && idle < 30000 && buddy.nudges < 3) { text = "Need help? Ask me."; buddy.nudge = true; }
+    if (buddy.nudge && idle >= 30000) { buddy.nudge = false; buddy.nudges++; buddy.still = now; }
+    var show = text || (chatting ? "" : "Talk to Friday");
+    if (buddy.label.textContent !== show) buddy.label.textContent = show;
+    buddy.label.style.display = show ? "" : "none";
+    buddy.el.classList.toggle("say", !!text);
+    buddy.el.classList.toggle("busy", chatting);
+  }
+  function buddyStart() {
+    buddy.last = buddy.still = performance.now();
+    if (!buddy.since) buddy.since = buddy.last;
+    if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
+  }
+  buddy.el.addEventListener("click", function () { buddy.still = performance.now(); orbTap(); });
+  // Scrolling and keys still work when the pointer is over Friday, the menu or the question box
+  window.addEventListener("wheel", function (e) {
+    if (!inTimeline || e.ctrlKey || (e.target.closest && e.target.closest(".chat-log"))) return;
+    e.preventDefault();
+    tellTimeline({ type: "wheel", by: e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? window.innerHeight : 1) });
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) {
+    if (!inTimeline || /INPUT|TEXTAREA/.test(e.target.tagName) || !/^(Arrow(Up|Down|Left|Right)|Page(Up|Down))$/.test(e.key)) return;
+    e.preventDefault();
+    tellTimeline({ type: "key", key: e.key });
+  });
 
   canvas.addEventListener("pointermove", function (e) {
     setPointer(e);
