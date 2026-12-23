@@ -40,6 +40,7 @@
   var menuButtons = document.querySelectorAll(".menu button");
   var currentSection = null;
   // Where each section's hologram shows up (anything not listed: right side)
+  var labWanted = "map";      // which 3D Lab sample opens first
   var PANEL_POS = { about: "left", ecommerce: "left", contact: "bottom" };
 
   // These get filled in by the 3D part (if it loads)
@@ -48,6 +49,7 @@
 
   function openSection(name) {
     stopTalk();
+    closeChat();
     currentSection = name;
     sections.forEach(function (s) {
       s.classList.toggle("show", s.dataset.section === name);
@@ -61,6 +63,7 @@
       void holoWrap.offsetWidth;
     }
     holoWrap.classList.toggle("wide", name === "projects");
+    holoWrap.classList.toggle("lab", name === "lab");
     holoWrap.dataset.pos = PANEL_POS[name] || "right";
     holoWrap.classList.add("open");
     holoWrap.setAttribute("aria-hidden", "false");
@@ -91,6 +94,7 @@
   document.querySelector("[data-home]").addEventListener("click", function (e) {
     e.preventDefault();
     stopTalk();
+    closeChat();
     closePanel();
   });
   panelClose.addEventListener("click", closePanel);
@@ -117,6 +121,7 @@
     if (e.key !== "Escape") return;
     if (lightbox.classList.contains("open")) closeZoom();
     else if (talking) stopTalk();
+    else if (chatting) closeChat();
     else closePanel();
   });
 
@@ -140,7 +145,7 @@
   });
 
   /* =========================================================
-     2. Talking AI orb
+      2. Talking AI orb
      Plays images/intro.mp3 if that file exists,
      otherwise reads the script with the browser's own voice.
      ========================================================= */
@@ -203,13 +208,17 @@
   function startTalk() {
     if (talking) return;
     closePanel();
+    closeChat();
     talking = true;
     talkRun++;
     clearTimeout(hideTimer);
     setSubtitle(talkLines[0]);
     talkBox.classList.add("show");
     talkBox.setAttribute("aria-hidden", "false");
+    hero.classList.add("hide");
     onTalkStart();
+    // with a voice there is no text on the screen, only the Skip button
+    talkBox.classList.toggle("quiet", !!(introAudio && audioOk) || hasSpeech);
     if (introAudio && audioOk) playAudio(talkRun);
     else if (hasSpeech) speakLine(0, talkRun);
     else timedLine(0, talkRun);
@@ -223,12 +232,13 @@
     if (introAudio) { introAudio.pause(); }
     talkBox.classList.remove("show");
     talkBox.setAttribute("aria-hidden", "true");
+    if (!currentSection && !chatting) hero.classList.remove("hide");
     onTalkEnd();
   }
 
   function finishTalk(run) {
     if (run !== talkRun) return;
-    hideTimer = setTimeout(function () { stopTalk(); }, 700);
+    hideTimer = setTimeout(function () { stopTalk(); openChat(); }, 700);
   }
 
   // Read one sentence at a time with the browser voice (keeps subtitles in step)
@@ -275,6 +285,7 @@
   function timedLine(i, run) {
     if (run !== talkRun) return;
     if (i >= talkLines.length) { finishTalk(run); return; }
+    talkBox.classList.remove("quiet");
     setSubtitle(talkLines[i]);
     setTimeout(function () { timedLine(i + 1, run); }, 900 + talkLines[i].length * 65);
   }
@@ -305,7 +316,781 @@
     }
   }
 
-  talkStopBtn.addEventListener("click", stopTalk);
+  // "Skip intro" goes straight to the questions
+  talkStopBtn.addEventListener("click", function () { stopTalk(); openChat(); });
+
+  /* =========================================================
+     2b. Talk to Friday (opens after the introduction)
+     Voice first: click the orb, ask out loud, and Friday answers out
+     loud while the orb moves. No text on the screen in this mode.
+     "Type instead" opens the box with the text (also used when the
+     browser has no microphone support).
+
+     FRIDAY_URL is the address of the small server that holds the AI
+     and the voice (friday-worker.js on Cloudflare). While it is empty, or if the
+     server is down, Friday uses the ready-made answers below.
+     No keys or passwords belong in this file.
+     ========================================================= */
+  var FRIDAY_URL = "https://fridayorb.davinsonjoyboy.workers.dev";
+  if (FRIDAY_URL) document.getElementById("chat-note").textContent =
+    "Friday is an AI and can get things wrong. For anything important, email Floyd.";
+
+  var ANSWERS = [
+    { k: /\b(hi|hello|hey|good (morning|afternoon|evening)|kumusta|kamusta)\b/i, w: 1,
+      a: "Hello! I'm Friday, Floyd's assistant. Ask me about his Amazon work, his Shopify stores, his AI automations, or how to hire him." },
+    { k: /\b(who|what) are you\b|are you (a |an )?(real|human|robot|bot|ai)|your name|friday/i, w: 4,
+      a: "I'm Friday, the automated assistant on Floyd's website. I'm not a person. I'm here to tell you about his work and point you to the right place." },
+    { k: /who is (floyd|he)|about (floyd|him)|tell me about|introduce|background/i, w: 1, s: "about",
+      a: "Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines. He's worked online since 2016 with clients from the US and UK, and since 2022 he's focused on Amazon product research." },
+    { k: /experience|how long|how many years|history|career|worked before|previous/i, w: 3, s: "about",
+      a: "Floyd started online in 2016 as an English teacher. Around 2020 he was a real estate virtual assistant, then a market data researcher. Since 2022 he's done Amazon product research, plus Shopify builds and AI automation." },
+    { k: /amazon|arbitrage|sourc|product research|wholesale|keepa|profitable|fba/i, w: 3, s: "ecommerce",
+      a: "Floyd finds profitable products for Amazon sellers in the US and UK. He does online arbitrage, wholesale, and Amazon-to-Amazon flips, and he checks sales, fees, Buy Box and competition in Keepa before a product goes on the list." },
+    { k: /a2a|flip/i, w: 5, s: "projects",
+      a: "A2A means Amazon-to-Amazon. Floyd built a daily scanner with Claude that reads live prices and seller data, finds products that dipped, and logs the good flips to a sheet." },
+    { k: /shopify|store|website|web ?design|ecommerce|e-commerce/i, w: 3, s: "stores",
+      a: "Floyd builds full Shopify stores: products, collections, design, menus, shipping and policies. You can see VapeLyf, Baby Needs Covered and Edens Motions in Sample Stores." },
+    { k: /\bai\b|automat|agent|claude|chatgpt|workflow|bot|dashboard/i, w: 3, s: "ai",
+      a: "Floyd builds automations that run on their own: sourcing bots, scheduled AI agents, dashboards and spreadsheet automations. He uses Claude and ChatGPT every day, and he checks the output before it goes live." },
+    { k: /\b3-?d\b|\blab\b|galaxy|viewer|n8n|telegram|automation map/i, w: 5, s: "lab",
+      a: "That's in the 3D Lab. There's a map of how Floyd's sourcing system runs, from Keepa to a Telegram alert, and a product you can turn, recolor and take apart." },
+    { k: /project|portfolio|built|build|sample|show me|see (his|your) work|proof|result/i, w: 2, s: "projects",
+      a: "His main project is an online arbitrage sourcing system built with Claude. It has reviewed over 43,000 deals in one scan and covers more than 330 suppliers. He also built an A2A flip scanner and an hourly AI run agent." },
+    { k: /virtual assistant|\bva\b|admin|customer (service|support)|cold call|data entry|canva/i, w: 4, s: "va",
+      a: "As a virtual assistant, Floyd handles product listing, spreadsheets, orders and refunds, customer service, supplier messages, lead collection, cold calling and simple Canva graphics." },
+    { k: /tool|software|\bapps?\b|selleramp|jungle|google sheet/i, w: 4, s: "about",
+      a: "He works with Keepa, SellerAmp, Jungle Scout, BuyBotPro, Seller Central, Shopify, Google Sheets, Apps Script, Canva, Claude and ChatGPT, among others." },
+    { k: /what (can|does|do) (he|floyd|you) (do|offer|help)|service|skill|help me|specialt/i, w: 4,
+      a: "Three things: Amazon product research, Shopify store builds, and AI automation. He also does virtual assistant work like listings, orders and customer service. Which one do you need?" },
+    { k: /where|location|based|country|philippines|time ?zone|hours|schedule|night|available|availability|when/i, w: 3, s: "contact",
+      a: "Floyd is in Bataan, Philippines. He works night shift, so he's online during US and UK hours. To check if he's free for a new project, send him a message through Contact." },
+    { k: /language|english|tagalog|speak/i, w: 4, s: "about",
+      a: "Floyd speaks English and Tagalog. He used to teach English online, too." },
+    { k: /educat|degree|college|school|study|studied|graduate/i, w: 4, s: "about",
+      a: "Floyd has a Bachelor's degree in Information Technology. His certificates are in the Projects section." },
+    { k: /feedback|review|testimonial|client|certificate/i, w: 3, s: "projects",
+      a: "Floyd has worked with clients from the US and UK. You'll find client feedback in the Projects section, under Client Feedback and Certificates." },
+    { k: /rate|price|cost|charge|how much|salary|budget|fee\b|per hour|hourly rate/i, w: 5, s: "contact",
+      a: "I don't have his rates, because it depends on the project. Send Floyd a short message about what you need and he'll reply with details." },
+    { k: /contact|hire|email|reach|message|upwork|onlinejobs|work with|interview|\bcall\b/i, w: 4, s: "contact",
+      a: "You can email Floyd at floydqwerty592@gmail.com, or find him on Upwork and OnlineJobs.ph. The links are in Contact." },
+    { k: /thank|salamat|great|awesome|nice|\bbye\b|goodbye/i, w: 1,
+      a: "You're welcome! If you'd like to work with Floyd, the Contact section is the best place to start." }
+  ];
+  var NO_ANSWER = "I'm not sure about that one. I can tell you about Floyd's Amazon work, Shopify stores, AI automations and experience, or you can ask him directly through Contact.";
+  var SECTION_NAMES = { about: "About me", projects: "Projects", stores: "Sample Stores", ecommerce: "E-commerce",
+                        ai: "AI Automation", va: "Virtual Assistant", lab: "3D Lab", contact: "Contact" };
+  // Friday as a guide: words -> a place on the timeline [stop, how far into it]. First match wins.
+  var PLACES = [
+    [/product viewer|spin the product|headphone/i, "lab", 0.6],
+    [/automation map/i, "lab", 0.38],
+    [/\b3 ?-?d\b|\blab\b|galaxy|milky way/i, "lab", 0.15],
+    [/vape ?lyf|vape ?life/i, "ecommerce", 0.61],
+    [/baby needs|baby store/i, "ecommerce", 0.76],
+    [/eden'?s? ?motions?/i, "ecommerce", 0.9],
+    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "ecommerce", 0.61],
+    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.07],
+    [/virtual assist|\bv\.?a\.?\b|customer (service|support)|admin work|data entry/i, "va", 0.25],
+    [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.18],
+    [/result|project|portfolio|\bworks?\b/i, "ai", 0.91],
+    [/contact|\bhire\b|e-?mail|upwork|online ?jobs|reach (him|floyd)/i, "contact", 0.75],
+    [/20(16|17|18|19)|teach|esl/i, "years", 0.19],
+    [/202[01]|real estate|cold call/i, "years", 0.44],
+    [/about (him|floyd)|history|experience|background|journey|story|timeline|career|2022/i, "years", 0.19]
+  ];
+  var WANTS = /\b(show|see|seeing|view|watch|look(ing)? at|take (me|us)|bring (me|us)|go (back )?to|go(ing)? (over )?there|open|jump|where (is|are|can)|visit|check( out)?|(know|hear|learn|tell me) (a bit |a little )?more|more (about|on|of)|walk (me|us)|guide (me|us)|navigate|move to|scroll to|explore|(i)?pakita|patingin|tingnan|makita|dalhin|punta|pumunta)\b/i;
+  function findPlace(q) {
+    for (var i = 0; i < PLACES.length; i++) if (PLACES[i][0].test(q)) return { id: PLACES[i][1], u: PLACES[i][2] };
+    return null;
+  }
+  // Where the visitor asks to go, or null for an ordinary question
+  function wantedPlace(q) {
+    var clean = q.replace(/[?.!,]/g, " ").replace(/\b(please|hey|hi|ok(ay)?|friday|now|thanks?|can you|could you)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (/^(next|continue|keep going|go on|move on|go next|next (one|part|stop)|scroll( down)?)$/i.test(clean)) return { step: 1 };
+    if (/^((go )?back|previous|go up|scroll up|last one)$/i.test(clean)) return { step: -1 };
+    if (/^(start over|restart|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "years", u: 0.03 };
+    if (/\b(home|the desk|main page|main screen)$/i.test(clean) && /\b(go|back|take|return|show)\b/i.test(clean)) return { desk: true };
+    var p = findPlace(clean);
+    if (!p) return null;
+    var short = clean.split(" ").length <= 3 && !/^(what|who|how|why|when|does|do|is|can|did|has)\b/i.test(clean);
+    return short || WANTS.test(clean) ? p : null;
+  }
+  // The same places by the names Friday's server uses
+  var TAGS = { amazon: ["ecommerce", 0.18], stores: ["ecommerce", 0.61], vapelyf: ["ecommerce", 0.61], baby: ["ecommerce", 0.76], edens: ["ecommerce", 0.9],
+               automation: ["ai", 0.07], projects: ["ai", 0.91], va: ["va", 0.25], lab: ["lab", 0.15], map: ["lab", 0.38], product: ["lab", 0.6],
+               years: ["years", 0.19], contact: ["contact", 0.75] };
+  function tagOf(p) { for (var k in TAGS) if (p && TAGS[k][0] === p.id && Math.abs(TAGS[k][1] - p.u) < 0.001) return k; return p ? p.id : ""; }
+  var onScreen = function () { return currentSection ? SECTION_NAMES[currentSection] : "the opening scene, Floyd's 3D desk"; };
+  var guideTo = function () { return false; };     // set by the timeline further down
+  var onTimeline = function () { return false; };
+
+  var CHIPS = ["Give me a tour", "How does his automation work?", "Show me stores he built", "How do I hire him?"];
+
+  var chatBox = document.getElementById("chat");
+  var chatState = document.getElementById("chat-state");
+  var chatLog = document.getElementById("chat-log");
+  var chatChips = document.getElementById("chat-chips");
+  var chatForm = document.getElementById("chat-form");
+  var chatInput = document.getElementById("chat-input");
+  var chatMic = document.getElementById("chat-mic");
+  var chatVoice = document.getElementById("chat-voice");
+  var chatting = false;       // the question box is open
+  var speaking = false;       // Friday is reading an answer out loud
+  var listening = false;      // the microphone is on
+  var askRun = 0;             // changes on every question, so a late answer is dropped
+  var voiceOn = true;
+  var chatHistory = [];
+  var chatType = document.getElementById("chat-type");
+  var chatGo = document.getElementById("chat-go");
+  var voiceMode = false;      // true = talking only, no text on the screen
+  var askedByVoice = false;   // the last question was spoken
+  var onChatChange = function () {};
+
+  function matchAnswer(q) {
+    var best = null, top = 0;
+    ANSWERS.forEach(function (x) {
+      var hits = q.match(new RegExp(x.k.source, "gi"));
+      var score = hits ? x.w + Math.min(3, hits.length) * 0.5 : 0;
+      if (score > top) { top = score; best = x; }
+    });
+    return best;
+  }
+
+  function setState(text, mode) {
+    chatState.textContent = text;
+    chatBox.dataset.mode = mode || "idle";
+    onChatChange();
+  }
+  var IDLE_TEXT = "Ask me anything about Floyd";
+
+  function addLine(who, text) {
+    var p = document.createElement("p");
+    p.className = "chat-line " + who;
+    p.textContent = text;
+    chatLog.appendChild(p);
+    while (chatLog.children.length > 40) chatLog.removeChild(chatLog.firstChild);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return p;
+  }
+
+  function setView(view) {
+    voiceMode = view === "voice";
+    chatBox.dataset.view = view;
+    chatType.textContent = voiceMode ? "Type instead" : "Use voice";
+    chatType.hidden = !Rec;
+    onChatChange();
+  }
+
+  function openChat() {
+    if (chatting) return;
+    tourPause();
+    storyStop();
+    chatting = true;
+    document.body.classList.add("talk-open");
+    askedByVoice = false;
+    chatGo.hidden = true;
+    setView(Rec ? "voice" : "text");
+    chatBox.classList.add("show");
+    chatBox.setAttribute("aria-hidden", "false");
+    hero.classList.add("hide");
+    if (!chatLog.children.length) addLine("friday", onTimeline() ? "Hi, I'm Friday. Ask me anything about Floyd, or tell me what you want to see and I'll take you there." :
+      "That's the short version. What would you like to know about Floyd?");
+    setState(IDLE_TEXT);
+    if (!isSmall && !voiceMode) chatInput.focus();
+  }
+
+  function closeChat() {
+    if (!chatting) return;
+    chatting = false;
+    tour.next = null;
+    document.body.classList.remove("talk-open");
+    askRun++;
+    stopSpeaking();
+    stopListening();
+    chatBox.classList.remove("show");
+    chatBox.setAttribute("aria-hidden", "true");
+    if (chatBox.contains(document.activeElement)) document.activeElement.blur();
+    if (!currentSection) hero.classList.remove("hide");
+    onChatChange();
+  }
+
+  function stopSpeaking() {
+    if (speaking && hasSpeech) window.speechSynthesis.cancel();
+    if (serverSound) { var s = serverSound; serverSound = null; s.onended = null; try { s.stop(); } catch (err) { /* already ended */ } }
+    speaking = false;
+  }
+
+  // The answer is over. After a spoken question the microphone opens again,
+  // so it feels like a conversation. Silence just ends it.
+  function doneSpeaking() {
+    speaking = false;
+    if (tour.next) { var n = tour.next; tour.next = null; if (tourStart(n[0], n[1])) return; }
+    setState(IDLE_TEXT);
+    if (voiceMode && askedByVoice) startListening(true);
+  }
+
+  // Friday's real voice, made by the server. Resolves false if it isn't available.
+  var serverSound = null;
+  function speakFromServer(text, pass, run) {
+    if (!FRIDAY_URL || !window.fetch) return Promise.resolve(false);
+    return fetch(FRIDAY_URL.replace(/\/+$/, "") + "/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, pass: pass || "" })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("no voice");
+      return r.arrayBuffer();
+    }).then(function (data) {
+      return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(data, ok, no); });
+    }).then(function (sound) {
+      if (run !== askRun || !voiceOn) return true;
+      if (!answerAnalyser) {
+        answerAnalyser = audioCtx.createAnalyser();
+        answerAnalyser.fftSize = 256;
+        answerAnalyser.smoothingTimeConstant = 0.7;
+        answerAnalyser.connect(audioCtx.destination);
+        answerFreq = new Uint8Array(answerAnalyser.frequencyBinCount);
+      }
+      serverSound = audioCtx.createBufferSource();
+      serverSound.buffer = sound;
+      serverSound.connect(answerAnalyser);
+      serverSound.onended = function () { serverSound = null; if (run === askRun) doneSpeaking(); };
+      serverSound.start();
+      speaking = true;
+      setState("Speaking", "speaking");
+      return true;
+    }).catch(function () { return false; });
+  }
+  var answerAnalyser = null, answerFreq = null;
+  // the first click (Enter) lets the page make sound for the rest of the visit
+  window.addEventListener("click", function () { if ((window.AudioContext || window.webkitAudioContext) && getAudioCtx().state === "suspended") audioCtx.resume(); }, { once: true });
+  function needAnalyser() {
+    if (answerAnalyser) return;
+    answerAnalyser = getAudioCtx().createAnalyser();
+    answerAnalyser.fftSize = 256;
+    answerAnalyser.smoothingTimeConstant = 0.7;
+    answerAnalyser.connect(audioCtx.destination);
+    answerFreq = new Uint8Array(answerAnalyser.frequencyBinCount);
+  }
+
+  /* ---------- Friday tells Floyd's story on the timeline, by himself ----------
+     Each line plays once, when the visitor reaches its stop. The recordings are
+     images/story-<name>.mp3. If one is missing, the server makes it. */
+  var STORY = {
+    "start": "Welcome to Floyd's timeline. I'm Friday, and I'll be your guide. Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines. Keep scrolling, and let's go back to where it all began.",
+    "y2016": "It's 2016. Floyd gets his first online job, teaching English as a second language. Just him, a computer, and students on the other side of the screen. He's worked online ever since.",
+    "y2020": "Around 2020, he becomes a virtual assistant for real estate, making cold calls and collecting data. Then he moves into market research, talking to people all over the US.",
+    "y2022": "In 2022, he finds his focus. Amazon. He researches products for sellers in the US and UK, and checks the sales, the fees and the competition before anything makes the list.",
+    "now": "And this is now. One timeline, four worlds. E-commerce, AI automation, virtual assistant work, and his 3D Lab. Pick one, or click me and tell me what you want to see.",
+    "e1": "First, e-commerce. Floyd finds profitable products for Amazon sellers in the US and UK, through online arbitrage, wholesale, and Amazon-to-Amazon flips.",
+    "e2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
+    "e3": "He also builds Shopify stores from scratch. This one is VapeLyf.",
+    "e4": "This is Baby Needs Covered, with 146 products in 9 categories.",
+    "e5": "And this is Edens Motions, for RC cars, model kits and hobby supplies.",
+    "a1": "This is how his sourcing system thinks. Every small cube you see is a product.",
+    "a2": "Step one is Keepa. Price and sales history for Amazon products comes in on a schedule.",
+    "a3": "Step two. His own script applies his rules, and drops everything that doesn't fit.",
+    "a4": "Step three is n8n. Every hour, it looks for the same product in online shops, and compares the prices.",
+    "a5": "Step four. Only the matches worth a closer look are saved to a Google Sheet.",
+    "a6": "And step five. An AI agent checks every step, and sends alerts to his phone through Telegram.",
+    "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
+    "v1": "This is virtual assistant work. Orders, refunds, listings, customer messages, spreadsheets. It can get messy.",
+    "v2": "Floyd sorts it out every day, so you can focus on growing your business.",
+    "l1": "And this is his 3D Lab. Every project has its own place in this galaxy.",
+    "l2": "The Automation Map shows his whole sourcing system as a 3D model.",
+    "l3": "The Product Viewer lets shoppers turn a product around, instead of looking at flat photos.",
+    "l4": "And the timeline you're flying through right now? That's one of his projects too.",
+    "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
+  };
+  // name, place, from, to. The first five also play by themselves while scrolling.
+  var STOPS = [["start", "years", -1, 0.078], ["y2016", "years", 0.09, 0.31], ["y2020", "years", 0.34, 0.55], ["y2022", "years", 0.58, 0.8], ["now", "split", 0.3, 0.9]];
+  // On a tour the camera glides through these while the line plays
+  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.13, 0.25], y2020: ["years", 0.39, 0.5], y2022: ["years", 0.63, 0.75], now: ["split", 0.45, 0.76],
+    e1: ["ecommerce", 0.13, 0.25], e2: ["ecommerce", 0.36, 0.47], e3: ["ecommerce", 0.58, 0.64], e4: ["ecommerce", 0.73, 0.79], e5: ["ecommerce", 0.87, 0.92],
+    a1: ["ai", 0.05, 0.095], a2: ["ai", 0.17, 0.23], a3: ["ai", 0.315, 0.375], a4: ["ai", 0.46, 0.52], a5: ["ai", 0.605, 0.665], a6: ["ai", 0.75, 0.81], a7: ["ai", 0.89, 0.945],
+    v1: ["va", 0.17, 0.37], v2: ["va", 0.6, 0.82], l1: ["lab", 0.1, 0.21], l2: ["lab", 0.35, 0.44], l3: ["lab", 0.57, 0.67], l4: ["lab", 0.8, 0.9], c1: ["contact", 0.55, 0.9] };
+  var TOURS = { years: "start y2016 y2020 y2022 now", amazon: "e1 e2", ecommerce: "e1 e2 e3 e4 e5", stores: "e3 e4 e5", automation: "a1 a2 a3 a4 a5 a6 a7", va: "v1 v2", lab: "l1 l2 l3 l4" };
+  TOURS.all = [TOURS.years, TOURS.ecommerce, TOURS.automation, TOURS.va, TOURS.lab, "c1"].join(" ");
+  TOURS.projects = TOURS.map = TOURS.automation;
+  TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
+  TOURS.product = TOURS.lab;
+  var story = { on: true, said: {}, sound: {}, now: null, node: null, gain: null, since: 0, stop: null, blocked: false, run: 0 };
+  try { story.on = localStorage.getItem("friday-story") !== "off"; } catch (err) { /* no storage */ }
+  function storyLoad(name) {
+    if (story.sound[name]) return story.sound[name];
+    var decode = function (r) {
+      if (!r.ok) throw new Error("no sound");
+      return r.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(d, ok, no); }); });
+    };
+    story.sound[name] = fetch("images/story-" + name + ".mp3").then(decode).catch(function () {
+      if (!FRIDAY_URL) throw new Error("no server");
+      return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }).then(decode);
+    });
+    story.sound[name].catch(function () { /* stays quiet */ });
+    return story.sound[name];
+  }
+  function storyStop() {
+    story.run++;
+    story.now = null;
+    if (!story.node) return;
+    var node = story.node, gain = story.gain, t = audioCtx.currentTime;
+    story.node = null;
+    node.onended = null;
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + 0.3);
+    try { node.stop(t + 0.32); } catch (err) { /* already ended */ }
+  }
+  function storySay(name) {
+    storyStop();
+    var run = story.run;
+    story.now = name;
+    storyLoad(name).then(function (sound) {
+      if (run !== story.run) return;
+      needAnalyser();
+      story.node = audioCtx.createBufferSource();
+      story.gain = audioCtx.createGain();
+      story.node.buffer = sound;
+      story.node.connect(story.gain);
+      story.gain.connect(answerAnalyser);
+      story.node.onended = function () { if (run === story.run) { story.node = null; story.now = null; } };
+      story.node.start();
+      story.said[name] = true;
+    }, function () { if (run === story.run) { story.now = null; story.said[name] = true; } });
+  }
+  /* A tour: Friday talks and the timeline moves along with him, step by step.
+     Scrolling or clicking him pauses it. "Continue" goes on from the same step. */
+  var tour = { list: null, i: 0, on: false, waiting: false, next: null, spoken: false, timer: null };
+  var glideTo = function () {};                    // set by the timeline further down
+  function tourStart(name, spoken, from) {
+    tour.list = Array.isArray(name) ? name : TOURS[name].split(" ");
+    tour.i = from || 0;
+    tour.spoken = !!spoken;
+    tour.waiting = true;                           // begins as soon as the timeline is on the screen
+    storyLoad(tour.list[tour.i]);
+    var s = STEPS[tour.list[tour.i]];
+    if (!onTimeline() && !guideTo({ id: s[0], u: s[1] })) { tour.waiting = false; tour.list = null; return false; }
+    closeChat();
+    return true;
+  }
+  function tourStep() {
+    var name = tour.list[tour.i], s = STEPS[name];
+    tour.waiting = false;
+    tour.on = true;
+    storyStop();
+    story.said[name] = true;
+    if (tour.list[tour.i + 1]) storyLoad(tour.list[tour.i + 1]);
+    var run = story.run, went = false;
+    function go(sound) {
+      if (run !== story.run || !tour.on || went) return;
+      went = true;
+      var sec = sound ? sound.duration : STORY[name].length * 0.072;
+      glideTo(s[0], s[1], s[2], sec + 0.4);
+      if (sound) {
+        needAnalyser();
+        story.now = name;
+        story.node = audioCtx.createBufferSource();
+        story.gain = audioCtx.createGain();
+        story.node.buffer = sound;
+        story.node.connect(story.gain);
+        story.gain.connect(answerAnalyser);
+        story.node.onended = function () { story.node = null; story.now = null; if (run === story.run && tour.on) after(); };
+        story.node.start(audioCtx.currentTime + 0.35);
+      } else tour.timer = setTimeout(function () { if (run === story.run && tour.on) after(); }, sec * 1000);
+    }
+    function after() {
+      if (++tour.i < tour.list.length) { tour.timer = setTimeout(function () { if (tour.on) tourStep(); }, 200); return; }
+      var spoken = tour.spoken;
+      tour.on = false;
+      tour.list = null;
+      if (spoken && onTimeline()) { openChat(); if (voiceMode) startListening(true); }
+    }
+    storyLoad(name).then(go, function () { go(null); });
+    setTimeout(function () { go(null); }, 6000);    // the sound never came: go on with the text on the screen
+  }
+  function tourPause() {
+    tour.waiting = false;
+    if (!tour.on) return;
+    tour.on = false;
+    clearTimeout(tour.timer);
+    storyStop();
+    glideTo(null);
+  }
+  // "tour me", "walk me through his automation", "how does the automation work"
+  function wantedTour(q) {
+    var clean = q.replace(/[?.!,]/g, " ").replace(/\b(please|hey|hi|ok(ay)?|friday|now|thanks?|yes|sure)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (tour.list && /^(continue|resume|go on|keep going|carry on|tuloy)( (the|with the) tour| (na|mo))?$/i.test(clean)) return "resume";
+    var ask = /\btour\b|show (me|us) around|(walk|take|guide|bring) (me|us) (through|around)|ipasyal|ikot mo/i.test(clean);
+    var how = /\bhow\b.*\b(work|works|working|run|runs)\b|step by step|explain (how|the|his)|paano/i.test(clean);
+    if (!ask && !how) return null;
+    if (ask && /timeline|portfolio|web ?site|\bsite\b|everything|whole|all of (it|this)|inside/i.test(clean)) return "all";
+    var p = findPlace(clean), tag = p && p.id !== "contact" ? tagOf(p) : "";
+    if (p && /\b(system|automat|sourcing)/i.test(clean)) tag = "automation";
+    if (how && !ask) return tag === "automation" || tag === "projects" && /system|sourcing/i.test(clean) ? "automation" : null;
+    return tag || "all";
+  }
+  // called on every frame of the timeline with where the visitor is
+  function storyTick(id, u, now) {
+    if (tour.waiting) { tourStep(); return; }
+    if (tour.on) return;
+    var here = null;
+    STOPS.forEach(function (s) { if (s[1] === id && u >= s[2] && u <= s[3]) here = s[0]; });
+    if (here !== story.stop) { story.stop = here; story.since = now; }
+    if (!story.on || chatting || talking || speaking || listening) { if (story.now) storyStop(); return; }
+    // a line goes on until the next stop, but not into another part of the timeline
+    if (story.now && ((here && here !== story.now && !story.said[here]) || (id !== "years" && id !== "split"))) storyStop();
+    if (!here || story.said[here] || story.now || now - story.since < 350) return;
+    var ctx = getAudioCtx();
+    if (ctx.state !== "running") {
+      // browsers keep pages silent until the first click, tap or key
+      if (!story.asked || now - story.asked > 1500) { story.asked = now; ctx.resume(); }
+      story.blocked = now - story.since > 700;
+      return;
+    }
+    story.blocked = false;
+    storySay(here);
+  }
+
+  // Read an answer out loud, one sentence at a time
+  function speakAnswer(text, pass, run) {
+    if (!voiceOn) { doneSpeaking(); return; }
+    speakFromServer(text, pass, run).then(function (ok) {
+      if (!ok && run === askRun) speakWithBrowser(text, run);
+    });
+  }
+
+  function speakWithBrowser(text, run) {
+    if (!voiceOn || !hasSpeech) {
+      setState(IDLE_TEXT);
+      if (voiceMode) setView("text");          // no voice at all: show the answer instead
+      return;
+    }
+    var parts = (text.replace(/[\w.]+@[\w.]+/g, "his email").match(/[^.!?]+[.!?]*/g) || [text])
+      .map(function (x) { return x.trim(); }).filter(Boolean);
+    speaking = true;
+    setState("Speaking", "speaking");
+    (function next(i) {
+      if (run !== askRun || !speaking) return;
+      if (i >= parts.length) { doneSpeaking(); return; }
+      var u = new SpeechSynthesisUtterance(parts[i]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-US"; }
+      var done = false;
+      function go() { if (!done) { done = true; next(i + 1); } }
+      u.onstart = u.onboundary = function () { talkKick = 1; };
+      u.onend = go;
+      u.onerror = go;
+      speakWithBrowser.current = u;
+      window.speechSynthesis.speak(u);
+      setTimeout(function wait() {
+        if (done || run !== askRun) return;
+        if (window.speechSynthesis.speaking) setTimeout(wait, 800); else go();
+      }, 1500 + parts[i].length * 90);
+    })(0);
+  }
+
+  // Ask the AI server; use the ready-made answers when there is none or it fails
+  function getReply(q, going) {
+    var local = matchAnswer(q);
+    var ready = local ? local.a : NO_ANSWER;
+    if (!FRIDAY_URL || !window.fetch) {
+      return new Promise(function (ok) { setTimeout(function () { ok({ text: ready }); }, 450); });
+    }
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (stop) stop.abort(); }, 15000);
+    return fetch(FRIDAY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: chatHistory.slice(-7), at: onScreen(), going: going }),
+      signal: stop ? stop.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || typeof d.reply !== "string" || !d.reply.trim()) throw new Error("empty");
+      return { text: d.reply.trim(), pass: d.pass, go: d.go, tour: d.tour };
+    }).catch(function () { return { text: ready }; }).then(function (r) { clearTimeout(timer); return r; });
+  }
+
+  function ask(q, spoken) {
+    q = q.replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!q || !chatting) return;
+    stopSpeaking();
+    stopListening();
+    var run = ++askRun;
+    addLine("you", q);
+    chatHistory.push({ role: "user", content: q });
+    chatInput.value = "";
+    chatBox.classList.add("asked");
+    askedByVoice = !!spoken;
+    chatGo.hidden = true;
+    // wake the sound up while we are still inside the visitor's click (phones need this)
+    if (FRIDAY_URL && getAudioCtx().state === "suspended") audioCtx.resume();
+    // "tour me", "how does his automation work": the timeline moves while Friday explains
+    var trip = wantedTour(q);
+    if (trip && (trip === "resume" || TOURS[trip])) {
+      chatHistory.push({ role: "assistant", content: "(Friday gave a guided tour of " + (trip === "resume" ? "the next stops" : trip) + ".)" });
+      if (trip === "resume" ? tourStart(tour.list, spoken, tour.i) : tourStart(trip, spoken)) return;
+      chatHistory.pop();
+    }
+    // "show me his Shopify work": go there while the answer is on its way
+    var place = wantedPlace(q);
+    var going = place ? guideTo(place) : false;
+    if (going && (place.step || place.desk)) {
+      chatHistory.pop();
+      setState(IDLE_TEXT);
+      if (voiceMode && spoken) setTimeout(function () { if (run === askRun && chatting) startListening(true); }, 900);
+      return;
+    }
+    setState("Thinking", "thinking");
+    getReply(q, going ? tagOf(place) : "").then(function (r) {
+      if (run !== askRun) return;
+      if (TOURS[r.tour]) { going = true; tour.next = [r.tour, spoken]; storyLoad(TOURS[r.tour].split(" ")[0]); }
+      if (!going && TAGS[r.go]) going = guideTo({ id: TAGS[r.go][0], u: TAGS[r.go][1] });
+      var text = r.text;
+      chatHistory.push({ role: "assistant", content: text });
+      var line = addLine("friday", text);
+      var hit = matchAnswer(q);
+      var spot = findPlace(q);
+      if (hit && hit.s && !(going && onTimeline())) {
+        var there = onTimeline() && spot;
+        var name = there ? "Take me there" : "Open " + SECTION_NAMES[hit.s];
+        var act = function () { if (!there || !guideTo(spot)) openSection(hit.s); chatGo.hidden = true; };
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "chat-open";
+        b.textContent = name;
+        b.addEventListener("click", act);
+        line.appendChild(b);
+        chatGo.textContent = name;
+        chatGo.onclick = act;
+        chatGo.hidden = false;
+      }
+      chatLog.scrollTop = chatLog.scrollHeight;
+      speakAnswer(text, r.pass, run);
+    });
+  }
+
+  // Microphone (Chrome, Edge and Safari). Hidden where the browser can't do it.
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+
+  /* On phones the browser's own speech tool asks for the microphone again and again.
+     OneMic does the same job with one microphone that stays ready for the whole visit:
+     one "Allow", then it only records while Friday is listening (blue rings). It notices
+     when the visitor stops talking, and Friday's server turns the recording into text.
+     The microphone is let go 3 minutes after the last question, or when the page is left. */
+  var mic = { stream: null, node: null, user: null, rate: 48000, drop: null };
+  function micLive() { return !!(mic.stream && mic.stream.getAudioTracks()[0] && mic.stream.getAudioTracks()[0].readyState === "live"); }
+  function micOn(who) {
+    mic.user = who;
+    if (micLive()) mic.stream.getAudioTracks()[0].enabled = !!who;
+    clearTimeout(mic.drop);
+    if (!who) mic.drop = setTimeout(dropMic, 180000);
+  }
+  function dropMic() {
+    clearTimeout(mic.drop);
+    if (mic.stream) mic.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (mic.source) { try { mic.source.disconnect(); mic.node.disconnect(); } catch (err) { /* already gone */ } }
+    mic.stream = mic.source = mic.node = null;
+  }
+  window.addEventListener("pagehide", dropMic);
+  function openMic() {
+    if (micLive()) return Promise.resolve();
+    if (mic.opening) return mic.opening;
+    dropMic();
+    var ctx = getAudioCtx();
+    if (ctx.state === "suspended") ctx.resume();
+    mic.opening = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then(function (stream) {
+      mic.stream = stream;
+      mic.rate = ctx.sampleRate;
+      mic.source = ctx.createMediaStreamSource(stream);
+      var got = function (data) { if (mic.user) mic.user.hear(data); };
+      var old = function () {
+        mic.node = ctx.createScriptProcessor(4096, 1, 1);
+        mic.node.onaudioprocess = function (e) { got(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      };
+      if (!ctx.audioWorklet || !window.AudioWorkletNode) return old();
+      var code = "registerProcessor('one-mic',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}" +
+        "process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}return true}})";
+      var url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      return (mic.loaded || (mic.loaded = ctx.audioWorklet.addModule(url))).then(function () {
+        mic.node = new AudioWorkletNode(ctx, "one-mic");
+        mic.node.port.onmessage = function (e) { got(e.data); };
+      }).catch(old);
+    }).then(function () {
+      var silent = ctx.createGain();
+      silent.gain.value = 0;
+      mic.source.connect(mic.node);
+      mic.node.connect(silent);
+      silent.connect(ctx.destination);
+      mic.opening = null;
+    }, function (err) { mic.opening = null; throw err; });
+    return mic.opening;
+  }
+  // 16 kHz WAV, as text that can travel in JSON
+  function packWav(parts, rate) {
+    var len = 0, i, k = 0;
+    parts.forEach(function (p) { len += p.length; });
+    var all = new Float32Array(len), at = 0;
+    parts.forEach(function (p) { all.set(p, at); at += p.length; });
+    var step = rate / 16000, n = Math.floor(len / step), v = new DataView(new ArrayBuffer(44 + n * 2));
+    var word = function (o, s) { for (var j = 0; j < s.length; j++) v.setUint8(o + j, s.charCodeAt(j)); };
+    word(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); word(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, "data"); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) {
+      var end = Math.min(len, Math.floor((i + 1) * step)), sum = 0, c = 0;
+      for (; k < end; k++) { sum += all[k]; c++; }
+      v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, c ? sum / c : 0)) * 32767, true);
+    }
+    var bytes = new Uint8Array(v.buffer), out = "";
+    for (i = 0; i < bytes.length; i += 32768) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    return btoa(out);
+  }
+  function OneMic() { this.parts = []; this.talk = false; this.loud = 0; this.quiet = 0; this.time = 0; this.floor = 0.006; this.peak = 0; this.over = false; }
+  OneMic.prototype = {
+    start: function () {
+      var me = this;
+      openMic().then(function () { if (!me.over) micOn(me); }, function () { if (!me.over) { me.over = true; me.onerror({ error: "not-allowed" }); } });
+    },
+    hear: function (data) {
+      var s = 0, i, sec = data.length / mic.rate;
+      for (i = 0; i < data.length; i++) s += data[i] * data[i];
+      var level = Math.sqrt(s / data.length);
+      this.time += sec;
+      this.parts.push(data);
+      if (!this.talk) {
+        while (this.parts.length * sec > 0.55) this.parts.shift();                 // keep the start of the first word
+        this.floor = Math.min(0.05, this.floor + (level - this.floor) * (level < this.floor ? 0.3 : 0.015));
+        this.loud = level > Math.max(0.011, this.floor * 3) ? this.loud + sec : Math.max(0, this.loud - sec * 0.5);
+        if (this.loud > 0.12) { this.talk = true; this.time = 0; }
+        else if (this.time > 10) this.end();
+        return;
+      }
+      this.peak = Math.max(this.peak * 0.995, level);
+      talkKick = Math.max(talkKick, Math.min(1, level * 9));
+      this.quiet = level < Math.max(0.008, this.floor * 2, this.peak * 0.13) ? this.quiet + sec : 0;
+      if (this.quiet > 0.75 || this.time > 14) this.send();
+    },
+    send: function () {
+      if (this.over) return;
+      var me = this;
+      micOn(null);
+      this.onspeechend();
+      fetch(FRIDAY_URL + "/hear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: packWav(this.parts, mic.rate) }) })
+        .then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (d) {
+          if (me.over) return;
+          if (d.text) me.onresult({ results: [[{ transcript: d.text }]] });
+          me.end();
+        });
+    },
+    end: function () { if (this.over) return; this.over = true; if (mic.user === this) micOn(null); this.onend(); },
+    stop: function () { if (this.talk) this.send(); else this.end(); },
+    abort: function () { this.over = true; if (mic.user === this) micOn(null); }
+  };
+  // Use it on phones, and in browsers with no speech tool, once the server says it can hear
+  if (FRIDAY_URL && window.fetch && window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext) &&
+      (!Rec || window.matchMedia("(pointer: coarse)").matches)) {
+    fetch(FRIDAY_URL).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.hears) return;
+      Rec = OneMic;
+      chatMic.hidden = false;
+      chatType.hidden = !chatting && chatType.hidden;
+    }).catch(function () { /* keep what the browser has */ });
+  }
+  if (!Rec) chatMic.hidden = true;
+  function startListening(again) {
+    if (!Rec || listening) return;
+    if (window.AudioContext && FRIDAY_URL && getAudioCtx().state === "suspended") audioCtx.resume();
+    stopSpeaking();
+    askRun++;
+    rec = new Rec();
+    var me = rec;
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    var heard = "", quiet = null;
+    // Don't wait for the browser to notice the silence: answer as soon as the visitor stops talking
+    function answerNow() {
+      if (me !== rec || !heard.trim()) return;
+      listening = false; rec = null;
+      try { me.abort(); } catch (err) { /* already stopped */ }
+      ask(heard, true);
+    }
+    rec.onresult = function (e) {
+      if (me !== rec) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(answerNow, e.results.length && e.results[e.results.length - 1].isFinal ? 250 : 1200);
+      heard = Array.prototype.map.call(e.results, function (r) { return r[0].transcript; }).join(" ");
+      chatInput.value = heard;
+      talkKick = 1;
+    };
+    rec.onerror = function (e) {
+      if (me !== rec) return;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        listening = false; rec = null;
+        setView("text");
+        setState("The microphone is blocked. You can type instead.");
+      }
+    };
+    // OneMic: the visitor has finished, the words are on their way
+    rec.onspeechend = function () {
+      if (me !== rec || !(me instanceof OneMic)) return;
+      listening = false;
+      setState("Thinking", "thinking");
+    };
+    rec.onend = function () {
+      if (me !== rec) return;
+      listening = false; rec = null;
+      if (heard.trim()) ask(heard, true);
+      else setState(again === true ? IDLE_TEXT : "I didn't catch that. Try again.");
+    };
+    listening = true;
+    setState("Listening. Go ahead.", "listening");
+    // some browsers never answer when speech is not available: give up after a while
+    setTimeout(function () { if (me === rec && listening && !heard && !(me instanceof OneMic)) { stopListening(); setState("I didn't hear anything. Try again."); } }, 15000);
+    chatGo.hidden = chatGo.hidden || again !== true;
+    try { rec.start(); } catch (err) { listening = false; rec = null; setState(IDLE_TEXT); }
+  }
+  function stopListening() {
+    if (!rec) return;
+    listening = false;
+    var r = rec;
+    rec = null;
+    try { r.abort(); } catch (err) { /* already stopped */ }
+  }
+  // The orb itself is a talk button while the questions are open
+  function orbTap() {
+    if (talking) { stopTalk(); openChat(); }
+    else if (!chatting && onTimeline()) { openChat(); if (Rec) startListening(true); }
+    else if (!chatting) startTalk();
+    else if (listening) { try { rec.stop(); } catch (err) { stopListening(); } }
+    else if (speaking) { stopSpeaking(); askRun++; setState(IDLE_TEXT); }
+    else if (Rec) startListening();
+    else chatInput.focus();
+  }
+
+  CHIPS.forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = c;
+    b.addEventListener("click", function () { ask(c); });
+    chatChips.appendChild(b);
+  });
+  chatForm.addEventListener("submit", function (e) { e.preventDefault(); ask(chatInput.value); });
+  chatMic.addEventListener("click", function () { if (listening) { try { rec.stop(); } catch (err) { stopListening(); } } else startListening(); });
+  chatType.addEventListener("click", function () {
+    stopListening();
+    stopSpeaking();
+    askRun++;
+    setView(voiceMode ? "text" : "voice");
+    setState(IDLE_TEXT);
+    if (!voiceMode) { chatLog.scrollTop = chatLog.scrollHeight; chatInput.focus(); }
+  });
+  document.getElementById("chat-close").addEventListener("click", closeChat);
+  chatVoice.addEventListener("click", function () {
+    voiceOn = !voiceOn;
+    chatVoice.textContent = voiceOn ? "Voice on" : "Voice off";
+    chatVoice.setAttribute("aria-pressed", String(voiceOn));
+    if (!voiceOn && speaking) { stopSpeaking(); setState(IDLE_TEXT); }
+  });
 
   /* =========================================================
      3. Virtual Assistant voice (images/va_intro.mp3)
@@ -380,8 +1165,15 @@
   }
   // 0 when quiet, up to about 1 when Friday's voice is loud
   function fridayVoiceLevel(ms) {
-    if (!talking) return 0;
-    if (fridayAnalyser && fridayFreq && introAudio && !introAudio.paused) {
+    if (listening) return 0.10 + talkKick * 0.3 + 0.05 * Math.sin(ms * 0.006);
+    if (!talking && !speaking && !story.node) return 0;
+    if ((serverSound || story.node) && answerAnalyser) {
+      answerAnalyser.getByteFrequencyData(answerFreq);
+      var total = 0, m = Math.min(48, answerFreq.length);
+      for (var j = 0; j < m; j++) total += answerFreq[j];
+      return Math.min(1, (total / (m * 255)) * 1.8);
+    }
+    if (talking && fridayAnalyser && fridayFreq && introAudio && !introAudio.paused) {
       fridayAnalyser.getByteFrequencyData(fridayFreq);
       var sum = 0, n = Math.min(48, fridayFreq.length);
       for (var i = 0; i < n; i++) sum += fridayFreq[i];
@@ -403,7 +1195,9 @@
     return 0.3 + 0.45 * Math.abs(Math.sin(ms * 0.011) * Math.sin(ms * 0.0047 + 1));
   }
 
-  function hideLoader() {
+  // points = where the orb and the galaxy are on the screen (intro.js flies its particles there)
+  function hideLoader(points) {
+    if (window.FloydIntro) { window.FloydIntro.finish(points); return; }
     loader.classList.add("hide");
     setTimeout(function () { loader.style.display = "none"; }, 900);
   }
@@ -1172,6 +1966,14 @@
   scene.add(vaHolo);
   floaters.push({ obj: vaHolo, amp: 0.07, speed: 0.9, phase: 1.1, spin: 0 });
 
+  /* ---------- Galaxy (3D Lab), see lab.js ---------- */
+  var lab = window.createLab ? window.createLab({
+    THREE: THREE, scene: scene, camera: camera, renderer: renderer, isSmall: isSmall, motion: motion,
+    makeGlow: makeGlow, glowEdges: glowEdges, glowTexture: glowTexture
+  }) : null;
+  if (lab) clickTargets.push(lab.hit);
+  else document.querySelector('.menu [data-section="lab"]').hidden = true;
+
   /* ---------- Background stars ---------- */
   var starCount = isSmall ? 180 : 500;
   var starPos = new Float32Array(starCount * 3);
@@ -1299,7 +2101,7 @@
     look: V(0, 2, 0), lookGoal: V(0, 2, 0), homeLook: V(0, 2, 0),
     dist: 9, distGoal: 9, homeDist: 9,
     yaw: 0, yawGoal: 0,
-    pitch: 0.2,
+    pitch: 0.2, pitchGoal: 0.2,
     shiftX: 0, shiftY: 0, shiftXGoal: 0, shiftYGoal: 0, homeShiftY: 0
   };
   var phone = false;
@@ -1350,8 +2152,41 @@
 
     renderer.setSize(w, h);
     fridayMat.uniforms.uScale.value = renderer.domElement.height / 2;
+    if (lab) {
+      lab.setPhone(phone || portrait);
+      lab.setScale(renderer.domElement.height / 2);
+      placeGalaxy(portrait);
+    }
     refocus();
     camera.updateProjectionMatrix();
+  }
+
+  // The galaxy sits in the empty space between the name block and the orb
+  function placeGalaxy(portrait) {
+    var g = lab.galaxy.userData;
+    if (portrait) { g.base.set(-1.6, 6.62, -0.8); g.baseScale = 0.6; return; }
+    var w = window.innerWidth, h = window.innerHeight, right = 0;
+    hero.querySelectorAll("h1, .hero-title, .hero-tags span").forEach(function (el) {
+      var r = document.createRange();
+      r.selectNodeContents(el);
+      var b = r.getBoundingClientRect();
+      right = Math.max(right, b.right + 14);
+    });
+    var free = w / 2 - 125 - right;            // up to the label over the orb
+    var rad = Math.max(64, Math.min(free * 0.46, h * 0.16));
+    var cx = right + Math.max(rad * 1.08, Math.min(free / 2, rad * 1.7));
+    var cy = Math.max(178, h * 0.235);
+    if (free < 120) { rad = 44; cx = w / 2 - 125 - rad - 12; cy = 132; }   // small window: beside the name
+    // turn that spot on the screen into a spot in the scene
+    var cam = camera.clone();
+    cam.position.set(view.homeLook.x, view.homeLook.y + Math.sin(0.2) * view.homeDist, view.homeLook.z + Math.cos(0.2) * view.homeDist);
+    cam.lookAt(view.homeLook);
+    cam.setViewOffset(w, h, 0, view.homeShiftY, w, h);
+    cam.updateMatrixWorld();
+    var dir = V(cx / w * 2 - 1, 1 - cy / h * 2, 0.5).unproject(cam).sub(cam.position);
+    g.base.copy(cam.position).addScaledVector(dir, (-1 - cam.position.z) / dir.z);
+    var edge = g.base.clone().add(V(1, 0, 0)).project(cam);
+    g.baseScale = rad / Math.max(1, (edge.x * 0.5 + 0.5) * w - cx);
   }
 
   /* ---------- Camera focus ---------- */
@@ -1362,12 +2197,26 @@
     va: function () { return goldOrb.userData.base.clone(); },
     stores: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
     contact: function () { return envelope.userData.base.clone().add(V(0, 0.2, 0)); },
-    projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); }
+    projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); },
+    lab: function () { return lab ? lab.look.clone() : view.homeLook.clone(); }
   };
+  function labDistance() {
+    var w = window.innerWidth, h = window.innerHeight;
+    return phone ? lab.distance(camera.fov, h, w, h * 0.5 - 96)
+                 : lab.distance(camera.fov, h, w - (holoWrap.offsetWidth || 460) - 40, h - 96);
+  }
 
   function refocus() {
     var w = window.innerWidth, h = window.innerHeight;
-    if (currentSection) {
+    var labOn = currentSection === "lab" && lab;
+    view.pitchGoal = !labOn ? 0.2 : lab.current() === "map" ? 0.56 : 0.1;
+    if (labOn) {
+      view.lookGoal.copy(focusPoint.lab());
+      view.distGoal = labDistance();
+      view.yawGoal = 0;
+      view.shiftXGoal = phone ? 0 : ((holoWrap.offsetWidth || 460) + 14) / 2;
+      view.shiftYGoal = phone ? h * 0.25 - 48 : -24;
+    } else if (currentSection) {
       view.lookGoal.copy(focusPoint[currentSection]());
       view.distGoal = view.homeDist * (currentSection === "contact" ? 0.5 : currentSection === "va" ? 0.48 : 0.62);
       var pos = PANEL_POS[currentSection] || "right";
@@ -1384,7 +2233,13 @@
         view.shiftXGoal = ((holoWrap.offsetWidth || 460) + 14) / 2;         // left of the hologram
         view.shiftYGoal = 0;
       }
-    } else if (talking) {
+    } else if (chatting && !voiceMode) {
+      // orb sits above the question box
+      view.lookGoal.copy(orb.userData.base);
+      view.distGoal = view.homeDist * (phone ? 0.62 : 0.8);
+      view.shiftXGoal = 0;
+      view.shiftYGoal = h * (phone ? 0.27 : 0.15);
+    } else if (talking || chatting) {
       view.lookGoal.copy(orb.userData.base).add(V(0, -0.35, 0));
       view.distGoal = view.homeDist * 0.72;
       view.shiftXGoal = 0;
@@ -1397,10 +2252,23 @@
     }
   }
 
-  onOpen = function () { refocus(); };
-  onClose = function () { refocus(); };
+  onOpen = function (name) {
+    if (inTimeline) leaveTimeline(true);
+    labNav.classList.toggle("show", name === "lab" && !!lab);
+    if (name === "lab" && lab) showLab(labWanted);
+    else if (lab) lab.stopTour();
+    labWanted = "map";
+    refocus();
+  };
+  onClose = function () { if (lab) lab.stopTour(); labNav.classList.remove("show"); refocus(); backToTimeline(); };
   onTalkStart = function () { refocus(); updateTalkLabel(); };
-  onTalkEnd = function () { refocus(); updateTalkLabel(); };
+  onTalkEnd = function () { refocus(); updateTalkLabel(); backToTimeline(); };
+  onChatChange = function () {
+    refocus();
+    updateTalkLabel();
+    backToTimeline();
+    if (inTimeline && !chatting) frameBox.contentWindow.focus();
+  };
 
   /* =========================================================
      8. Floating labels
@@ -1416,13 +2284,14 @@
     { section: "contact", text: "Contact", obj: envelope, y: 0.35 },
     { section: "projects", text: "Projects", obj: holo, y: 0.72 }
   ];
+  if (lab) labelDefs.push({ section: "lab", text: "3D Lab", obj: lab.galaxy, y: -1.28, yPhone: -1.2, free: true });
   var talkLabel = null;
   labelDefs.forEach(function (def) {
     var el = document.createElement("button");
     el.className = "label" + (def.talk ? " talk-label" : "");
     el.textContent = def.text;
     el.addEventListener("click", function () {
-      if (def.talk) { if (talking) stopTalk(); else startTalk(); }
+      if (def.talk) orbTap();
       else openSection(def.section);
     });
     labelsWrap.appendChild(el);
@@ -1430,8 +2299,14 @@
     if (def.talk) talkLabel = el;
   });
   function updateTalkLabel() {
-    talkLabel.textContent = talking ? "Speaking... click to stop" : "Click to know more about me";
-    talkLabel.classList.toggle("speaking", talking);
+    talkLabel.textContent = talking ? "Speaking... click to skip" :
+      !chatting ? "Click to know more about me" :
+      listening ? "Listening... click when done" :
+      speaking ? "Speaking... click to stop" :
+      chatBox.dataset.mode === "thinking" ? "Thinking..." :
+      voiceMode && chatState.textContent !== IDLE_TEXT ? chatState.textContent :
+      Rec ? "Click me to talk" : "Ask me anything";
+    talkLabel.classList.toggle("speaking", talking || speaking || listening);
   }
 
   var tmpV = new THREE.Vector3();
@@ -1448,9 +2323,9 @@
       var y = (-tmpV.y * 0.5 + 0.5) * h;
       // Hidden while a panel is open, while talking (except the orb label),
       // off screen, or where it would sit on the name block
-      var visible = !currentSection && (!talking || def.talk) &&
+      var visible = !currentSection && dive < 0.02 && ((!talking && !chatting) || def.talk) &&
                     tmpV.z < 1 && x > 20 && x < w - 20 && y > 70 && y < h - 10;
-      if (visible && heroBox && !def.talk &&
+      if (visible && heroBox && !def.talk && !def.free &&
           x > heroBox.left - 60 && x < heroBox.right + 60 && y > heroBox.top - 10 && y < heroBox.bottom + 30) {
         visible = false;
       }
@@ -1481,8 +2356,449 @@
     return hits.length ? hits[0].object.userData.section : null;
   }
 
+  /* ---------- 3D Lab: panel buttons, hover projector, turn and zoom ---------- */
+  var labPop = document.getElementById("lab-pop");
+  var labPopOver = false, labPopUntil = 0, labPopOpen = false;
+  var fingers = {}, pinch = 0;
+
+  function labOpen() { return currentSection === "lab" && !!lab; }
+  function press(list, on) { list.forEach(function (b) { b.setAttribute("aria-pressed", String(on(b))); }); }
+  var labTabs = document.querySelectorAll("[data-lab-tab]");
+  var labNodes = document.querySelectorAll("#lab-nodes button");
+  var labSpots = document.querySelectorAll("#lab-spots button");
+  var labColors = document.querySelectorAll("[data-color]");
+  var labTour = document.getElementById("lab-tour");
+  var labApart = document.getElementById("lab-apart");
+
+  // All 3D projects, in the order you scroll through them
+  var labList = Array.prototype.map.call(labTabs, function (b) { return b.dataset.labTab; });
+  var labNav = document.getElementById("lab-nav");
+  var labWheel = 0, labWheelAt = 0;
+
+  function stepLab(dir) {
+    if (!labOpen()) return;
+    var i = (labList.indexOf(lab.current()) + dir + labList.length) % labList.length;
+    showLab(labList[i], dir);
+    panel.scrollTop = 0;
+    refocus();
+  }
+
+  function showLab(name, dir) {
+    lab.show(name, dir);
+    var at = labList.indexOf(name);
+    labNav.querySelector("b").textContent = labTabs[at].textContent;
+    labNav.querySelector("span").textContent = (at + 1) + " of " + labList.length;
+    lab.apart(false);
+    press(labTabs, function (b) { return b.dataset.labTab === name; });
+    document.querySelectorAll("[data-lab-view]").forEach(function (v) { v.hidden = v.dataset.labView !== name; });
+    press(labNodes, function () { return false; });
+    press(labSpots, function () { return false; });
+  }
+  if (lab) {
+    lab.onSelect(function (s) {
+      if (s.tour) { labTour.textContent = s.tour === "start" ? "Stop" : "Follow one product"; return; }
+      var list = s.which === "map" ? labNodes : labSpots;
+      press(list, function (b) { return b === list[s.index]; });
+      if (s.which === "product") {
+        labApart.setAttribute("aria-pressed", String(s.apart));
+        labApart.textContent = s.apart ? "Put it back" : "Look inside";
+      }
+      // bring the picked step into view inside the panel
+      var b = list[s.index];
+      if (b) {
+        var pr = panel.getBoundingClientRect(), br = b.getBoundingClientRect();
+        if (br.top < pr.top + 60 || br.bottom > pr.bottom - 44)
+          panel.scrollBy({ top: br.top - pr.top - pr.height * 0.4, behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    });
+    labTabs.forEach(function (b) { b.addEventListener("click", function () {
+      var dir = labList.indexOf(b.dataset.labTab) - labList.indexOf(lab.current());
+      if (dir) stepLab(dir);
+    }); });
+    labNav.querySelectorAll("[data-step]").forEach(function (b) { b.addEventListener("click", function () { stepLab(Number(b.dataset.step)); }); });
+    labNav.querySelectorAll("[data-zoom]").forEach(function (b) { b.addEventListener("click", function () { lab.zoomBy(Number(b.dataset.zoom)); }); });
+    document.addEventListener("keydown", function (e) {
+      if (!labOpen() || /INPUT|TEXTAREA/.test(e.target.tagName) || panel.contains(e.target)) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") stepLab(1);
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") stepLab(-1);
+    });
+    [labNodes, labSpots].forEach(function (list) {
+      list.forEach(function (b, i) {
+        b.addEventListener("click", function () { lab.select(b.getAttribute("aria-pressed") === "true" ? -1 : i); });
+      });
+    });
+    labTour.addEventListener("click", function () { if (lab.touring()) { lab.stopTour(); lab.select(-1); } else lab.startTour(); });
+    labApart.addEventListener("click", function () {
+      lab.apart(labApart.getAttribute("aria-pressed") !== "true");
+    });
+    labColors.forEach(function (b) {
+      b.addEventListener("click", function () {
+        lab.color(b.dataset.color);
+        press(labColors, function (x) { return x === b; });
+      });
+    });
+    labPop.querySelectorAll("[data-lab]").forEach(function (b) {
+      b.addEventListener("click", function () { labWanted = b.dataset.lab; openSection("lab"); });
+    });
+    labPop.addEventListener("pointerenter", function () { labPopOver = true; });
+    labPop.addEventListener("pointerleave", function () { labPopOver = false; });
+    labelDefs.forEach(function (d) {
+      if (d.section !== "lab") return;
+      ["pointerenter", "focus"].forEach(function (n) { d.el.addEventListener(n, function (e) { if (e.pointerType !== "touch") d.over = true; }); });
+      ["pointerleave", "blur"].forEach(function (n) { d.el.addEventListener(n, function () { d.over = false; }); });
+      lab.label = d;
+    });
+    canvas.addEventListener("wheel", function (e) {
+      if (!labOpen()) return;
+      e.preventDefault();
+      if (e.ctrlKey) { lab.zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.006)); return; }   // touchpad pinch
+      // one scroll = one project
+      var now = performance.now();
+      if (now - labWheelAt < 850) return;
+      if (now - labWheelAt > 1400 && Math.abs(labWheel) < 1) labWheel = 0;
+      labWheel += e.deltaY;
+      if (Math.abs(labWheel) > 40) { stepLab(labWheel > 0 ? 1 : -1); labWheel = 0; labWheelAt = now; }
+    }, { passive: false });
+  }
+
+  // The projector stays while the mouse is on the galaxy, its label or the cards
+  function updateLabPop(now) {
+    if (hovered === "lab" || labPopOver || lab.label.over) labPopUntil = now + 260;
+    var show = now < labPopUntil && dive < 0.02 && !currentSection && !talking && !chatting;
+    if (show !== labPopOpen) {
+      labPopOpen = show;
+      labPop.classList.toggle("show", show);
+      labPop.setAttribute("aria-hidden", String(!show));
+      if (show) labPop.dataset.placed = "";
+    }
+    if (show) {
+      tmpV.copy(lab.galaxy.position).project(camera);
+      var x = (tmpV.x * 0.5 + 0.5) * window.innerWidth, y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+      var half = labPop.offsetWidth / 2, left = Math.max(half + 10, Math.min(window.innerWidth - half - 10, x));
+      if (!labPop.dataset.placed) {            // the cards stay still while they are open
+        labPop.dataset.placed = String(left - half);
+        labPop.style.transform = "translate(" + (left - half).toFixed(1) + "px," + y.toFixed(1) + "px)";
+      }
+      labPop.style.setProperty("--from", (x - Number(labPop.dataset.placed)).toFixed(1) + "px");
+    }
+    return show;
+  }
+
+  /* ---------- The timeline: scroll on the desk to go into the monitor ----------
+     It lives in its own frame (timeline/index.html). While it is open this 3D
+     scene rests. Menu buttons and the buttons inside it open the normal panels,
+     and closing a panel goes back to the same place on the timeline. */
+  var frameBox = document.getElementById("timeline");
+  var tourHint = document.getElementById("tour-hint");
+  var tourFlash = document.getElementById("tour-flash");
+  var dive = 0, diveGoal = 0;         // 0 = desk, 1 = at the monitor
+  var inTimeline = false, comeBack = false, timelineState = "off", flash = 0, wheelSum = 0;
+  var goPlace = null;                 // where Friday is taking the visitor from the desk
+  glideTo = function (id, a, b, sec) { tellTimeline({ type: "glide", id: id, a: a, b: b, sec: sec }); };
+  onTimeline = function () { return inTimeline; };
+  var deskScreen = onScreen;
+  onScreen = function () { return inTimeline ? "his timeline, " + (buddy.at || "the start") : deskScreen(); };
+  guideTo = function (p) {
+    if (timelineState === "failed" || currentSection) return false;
+    if (p.desk) { if (inTimeline) leaveTimeline(false); return true; }
+    if (inTimeline) { tellTimeline(p.step ? { type: "step", by: p.step } : { type: "jump", id: p.id, u: p.u }); return true; }
+    if (p.step) return false;
+    loadTimeline();
+    goPlace = p;
+    diveGoal = 1;
+    return true;
+  };
+
+  function tellTimeline(m) { m.portfolio = true; frameBox.contentWindow.postMessage(m, "*"); }
+  function loadTimeline() {
+    if (timelineState !== "off") return;
+    timelineState = "loading";
+    frameBox.src = "timeline/index.html?v=10#in";
+  }
+  function deskFree() {
+    return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") &&
+      timelineState !== "failed" && !(window.FloydIntro && window.FloydIntro.covering);
+  }
+  function enterTimeline(how, id, u) {
+    inTimeline = true;
+    comeBack = false;
+    frameBox.classList.add("show");
+    frameBox.setAttribute("aria-hidden", "false");
+    document.body.classList.add("in-timeline");
+    tellTimeline({ type: how, id: id, u: u });
+    if (!chatting) frameBox.contentWindow.focus();
+    buddyStart();
+    flash = 0;
+    tourFlash.style.opacity = 0;
+  }
+  // stay = come back here when the panel or the talk closes
+  function leaveTimeline(stay) {
+    inTimeline = false;
+    comeBack = !!stay;
+    tellTimeline({ type: "pause" });
+    tourPause();
+    storyStop();
+    story.blocked = false;
+    goPlace = null;
+    frameBox.classList.remove("show");
+    frameBox.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("in-timeline");
+    window.focus();
+    flash = 1;
+    diveGoal = 0;
+    dive = stay ? 0 : 0.96;
+    clock.getDelta();
+  }
+  function backToTimeline() {
+    if (!comeBack) return;
+    setTimeout(function () {
+      if (comeBack && !currentSection && !talking && !chatting) enterTimeline("resume");
+    }, 60);
+  }
+  window.addEventListener("message", function (e) {
+    if (e.source !== frameBox.contentWindow || !e.data || !e.data.timeline) return;
+    var m = e.data;
+    if (m.type === "ready") timelineState = "ready";
+    else if (m.type === "touch") wakeSound();
+    else if (m.type === "scrolled") tourPause();
+    else if (m.type === "failed") { timelineState = "failed"; diveGoal = 0; goPlace = null; }
+    else if (!inTimeline) return;
+    else if (m.type === "at") { buddy.vel = m.vel; buddy.end = m.end; buddy.ex = m.x; buddy.ey = m.y; buddy.at = m.on; buddy.id = m.id; buddy.u = m.u; if (Math.abs(m.vel) > 0.05) buddy.still = performance.now(); }
+    else if (m.type === "back" && m.esc && chatting) { tellTimeline({ type: "wake" }); closeChat(); }
+    else if (m.type === "back") leaveTimeline(false);
+    else if (m.type === "open" && document.querySelector('.section[data-section="' + m.section + '"]')) {
+      if (m.which) labWanted = m.which;
+      openSection(m.section);
+    } else if (m.type === "talk") { if (!chatting || (!listening && !speaking)) orbTap(); }
+  });
+  // get it ready quietly once the desk is showing
+  (function waitForDesk() {
+    if (!started || (window.FloydIntro && window.FloydIntro.covering)) { setTimeout(waitForDesk, 400); return; }
+    setTimeout(loadTimeline, 1500);
+  })();
+  function goIn() { loadTimeline(); if (deskFree()) diveGoal = 1; }
+  tourHint.addEventListener("click", goIn);
+  window.addEventListener("wheel", function (e) {
+    if (!deskFree() || e.ctrlKey) return;
+    e.preventDefault();
+    wheelSum = e.deltaY > 0 ? wheelSum + e.deltaY : 0;
+    if (wheelSum > 50) { wheelSum = 0; goIn(); }
+    if (e.deltaY < 0) diveGoal = 0;
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) {
+    if (!deskFree() || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); goIn(); }
+    if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Escape") diveGoal = 0;
+  });
+  document.querySelector("[data-home]").addEventListener("click", function () {
+    if (inTimeline) leaveTimeline(false);
+    comeBack = false;
+    diveGoal = 0;
+  });
+
+  var diveLook = new THREE.Vector3(), diveTo = new THREE.Vector3();
+  // Moves the camera into the monitor. Returns how far it is (0 to 1).
+  function updateDive(dt) {
+    if (goPlace && ((!chatting && !tour.waiting) || currentSection)) goPlace = null;
+    if (!deskFree() && !inTimeline && !goPlace) diveGoal = 0;
+    var speed = diveGoal ? (reduceMotion ? 3 : 0.75) : 1.3;
+    dive = diveGoal > dive ? Math.min(diveGoal, dive + dt * speed) : Math.max(diveGoal, dive - dt * speed);
+    var k = dive * dive * (3 - 2 * dive);
+    if (dive > 0) {
+      diveTo.copy(centerMonitor.position);
+      diveTo.z += 0.5;
+      diveTo.y += 0.01;
+      camera.position.lerp(diveTo, k);
+      diveLook.copy(view.look).lerp(centerMonitor.position, Math.min(1, k * 1.25));
+    }
+    flash = Math.max(0, flash - dt * 1.5);
+    var ready = timelineState === "ready";
+    tourFlash.style.opacity = Math.max(flash, ready ? Math.max(0, (dive - 0.86) / 0.14) : 0).toFixed(3);
+    hero.classList.toggle("away", dive > 0.06);
+    tourHint.classList.toggle("show", deskFree() && (dive < 0.04 || (dive > 0.9 && !ready)));
+    tourHint.lastChild.textContent = dive > 0.9 && !ready ? "Loading the timeline" : isSmall ? "Swipe up to explore" : "Scroll to explore";
+    if (dive >= 1 && ready && !inTimeline) {
+      if (goPlace) { var g = goPlace; goPlace = null; enterTimeline("jump", g.id, g.u); }
+      else enterTimeline("start");
+    }
+    return k;
+  }
+
+  /* ---------- Friday at the side of the timeline ----------
+     He is there on every stop, leans with the scroll, moves with his voice and
+     flies into the big orb at the end. Click him to talk. */
+  var buddy = { el: document.getElementById("buddy"), c: document.getElementById("buddy-orb"), label: document.getElementById("buddy-label"),
+                vel: 0, end: 0, ex: 0, ey: 0, y: 0, lean: 0, on: false, still: 0, nudges: 0, since: 0, last: 0, t: 0, sparks: [] };
+  (function () {
+    var n = isSmall ? 520 : 900, ga = Math.PI * (3 - Math.sqrt(5)), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    buddy.c.width = buddy.c.height = 240 * dpr;
+    buddy.g = buddy.c.getContext("2d");
+    buddy.g.scale(dpr, dpr);
+    buddy.pts = [];
+    for (var i = 0; i < n; i++) {
+      var y = 1 - (i / (n - 1)) * 2, q = Math.sqrt(1 - y * y), stray = i % 11 === 0;
+      buddy.pts.push([Math.cos(ga * i) * q, y, Math.sin(ga * i) * q, stray ? 1.06 + Math.random() * 0.3 : 1]);
+    }
+    buddy.bins = [];
+    for (var c = 0; c < 6; c++) for (var a = 0; a < 5; a++) {
+      var k = c / 5, r = k < 0.5 ? lerp(46, 150, k * 2) : lerp(150, 248, k * 2 - 1), g = k < 0.5 ? lerp(96, 70, k * 2) : lerp(70, 176, k * 2 - 1);
+      buddy.bins.push({ color: "rgba(" + Math.round(r) + "," + Math.round(g) + ",255," + (0.16 + a * 0.21).toFixed(2) + ")", p: [] });
+    }
+  })();
+  function buddyDraw(dt) {
+    var g = buddy.g, t = buddy.t, lv = fridayVoice, R = (isSmall ? 23 : 31) * (1 + talkLevel * 0.08 + lv * 0.16), C = 120;
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, 240, 240);
+    var halo = g.createRadialGradient(C, C, R * 0.5, C, C, Math.min(118, R * (2.5 + lv * 1.1)));
+    halo.addColorStop(0, "rgba(140,90,255," + (0.42 + lv * 0.35).toFixed(3) + ")");
+    halo.addColorStop(0.4, "rgba(110,70,255,0.13)");
+    halo.addColorStop(1, "rgba(90,70,255,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 240, 240);
+    var heart = g.createRadialGradient(C, C, 0, C, C, R);
+    heart.addColorStop(0, "rgba(9,4,34,0.94)");
+    heart.addColorStop(0.72, "rgba(20,9,66,0.9)");
+    heart.addColorStop(1, "rgba(110,62,250,0.55)");
+    g.fillStyle = heart;
+    g.beginPath(); g.arc(C, C, R * 0.97, 0, 6.2832); g.fill();
+    g.globalCompositeOperation = "lighter";
+    // sparks left behind while scrolling
+    if (Math.abs(buddy.vel) > 0.12 && buddy.sparks.length < 34 && motion === 1) for (var s = 0; s < 2; s++) {
+      var a0 = Math.random() * 6.28;
+      buddy.sparks.push({ x: C + Math.cos(a0) * R * 0.8, y: C + Math.sin(a0) * R * 0.8, vx: (Math.random() - 0.5) * 22, vy: buddy.vel * 46 + (Math.random() - 0.5) * 20, l: 1 });
+    }
+    buddy.sparks = buddy.sparks.filter(function (p) {
+      p.l -= dt * 1.25; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.l <= 0) return false;
+      g.fillStyle = "rgba(190,150,255," + (p.l * 0.8).toFixed(2) + ")";
+      g.fillRect(p.x, p.y, 1.9, 1.9);
+      return true;
+    });
+    var ry = t * (0.3 + talkLevel * 0.35), cy = Math.cos(ry), sy = Math.sin(ry), rx = 0.35 + buddy.lean * 0.5, cx = Math.cos(rx), sx = Math.sin(rx);
+    var amp = 0.05 + talkLevel * 0.05 + lv * 0.34;
+    buddy.bins.forEach(function (b) { b.p.length = 0; });
+    for (var i = 0; i < buddy.pts.length; i++) {
+      var q = buddy.pts[i], X = q[0], Y = q[1], Z = q[2];
+      var w = Math.sin(X * 3.1 + t * 0.7 + 1.6 * Math.sin(Y * 2.3 - t * 0.5)) * 0.5 + Math.sin(Y * 4.3 - t * 0.6 + 1.4 * Math.sin(Z * 3.1 + t * 0.4)) * 0.35 + Math.sin(Z * 6.7 + X * 4 + t) * 0.15;
+      var k = R * q[3] * (1 + amp * w), x = X * cy + Z * sy, z = -X * sy + Z * cy, y2 = Y * cx - z * sx, z2 = Y * sx + z * cx;
+      if (z2 < -0.12) continue;
+      var rim = 1 - z2, bright = q[3] > 1 ? 0.3 : 0.16 + 0.62 * Math.max(0, Math.min(1, (w + 0.35) / 1.2)) + 0.5 * rim * rim;
+      var col = Math.max(0, Math.min(5, Math.round((w + 0.55) / 1.35 * 5))), al = Math.max(0, Math.min(4, Math.floor(bright * 5)));
+      buddy.bins[col * 5 + al].p.push(C + x * k, C - y2 * k, (0.95 + 0.7 * Math.max(0, w)) * (isSmall ? 1.05 : 1.2));
+    }
+    buddy.bins.forEach(function (b) {
+      if (!b.p.length) return;
+      g.fillStyle = b.color;
+      for (var j = 0; j < b.p.length; j += 3) { var d = b.p[j + 2]; g.fillRect(b.p[j] - d / 2, b.p[j + 1] - d / 2, d, d); }
+    });
+    // rings: blue ripples while he listens, a running arc while he thinks
+    g.lineWidth = 1.6;
+    if (listening) for (var h = 0; h < 2; h++) {
+      var f = (t * 0.7 + h * 0.5) % 1;
+      g.strokeStyle = "rgba(126,226,255," + ((1 - f) * 0.8).toFixed(3) + ")";
+      g.beginPath(); g.arc(C, C, R * (1.25 + f * 0.95), 0, 6.2832); g.stroke();
+    }
+    if (chatting && chatBox.dataset.mode === "thinking") {
+      g.strokeStyle = "rgba(210,180,255,0.9)";
+      g.beginPath(); g.arc(C, C, R * 1.42, t * 4.2, t * 4.2 + 1.9); g.stroke();
+    }
+  }
+  function buddyFrame(now) {
+    if (!inTimeline) { buddy.on = false; return; }
+    requestAnimationFrame(buddyFrame);
+    var dt = Math.min(0.05, Math.max(0, (now - buddy.last) / 1000)), w = window.innerWidth, h = window.innerHeight, phone = w <= 760;
+    buddy.last = now;
+    buddy.t += dt * motion;
+    storyTick(buddy.id, buddy.u, now);
+    talkLevel = lerp(talkLevel, talking || speaking || story.node ? 1 : listening ? 0.6 : 0, Math.min(1, dt * 4));
+    talkKick = Math.max(0, talkKick - dt * 4);
+    fridayVoice = lerp(fridayVoice, fridayVoiceLevel(performance.now()), Math.min(1, dt * 12));
+    buddy.lean = lerp(buddy.lean, Math.max(-1, Math.min(1, buddy.vel * 0.9)) * motion, Math.min(1, dt * 5));
+    var e = buddy.end * buddy.end * (3 - 2 * buddy.end);
+    var x0 = phone ? w - 48 : w - 92, y0 = phone ? 122 : h - 96;
+    var x = lerp(x0, buddy.ex * w, e) + Math.sin(buddy.t * 0.7) * 3, y = lerp(y0, buddy.ey * h, e) + Math.sin(buddy.t * 1.1) * 5 + buddy.lean * (phone ? 16 : 34) * (1 - e);
+    buddy.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+    buddy.c.style.setProperty("--big", (1 + e * 1.6).toFixed(3));
+    buddy.c.style.opacity = Math.max(0, 1 - Math.max(0, e - 0.55) / 0.4).toFixed(3);
+    buddy.el.classList.toggle("end", e > 0.5);
+    if (e < 0.98) buddyDraw(dt);
+    if (fridayVoice > 0.004 || buddy.sent) { buddy.sent = fridayVoice > 0.004; tellTimeline({ type: "voice", level: fridayVoice }); }
+    // the small label: what he is doing, or an offer when the visitor has stopped for a while
+    var idle = now - buddy.still, text = "";
+    if (chatting) {
+      text = listening ? "Listening" : speaking ? "" : chatBox.dataset.mode === "thinking" ? "Thinking" : chatState.textContent !== IDLE_TEXT ? chatState.textContent : voiceMode ? "Click me to talk" : "";
+    } else if (tour.on) text = tour.i === 0 ? "Scroll or click me to pause" : "";
+    else if (tour.list && !tour.waiting && now - buddy.still < 12000) text = "Tour paused. Click me and say continue.";
+    else if (story.blocked && story.on) text = "Click anywhere for sound";
+    else if (now - buddy.since < 9000 && !story.node) text = "Click me anytime to ask";
+    else if (idle > 22000 && idle < 30000 && buddy.nudges < 3) { text = "Need help? Ask me."; buddy.nudge = true; }
+    if (buddy.nudge && idle >= 30000) { buddy.nudge = false; buddy.nudges++; buddy.still = now; }
+    var show = text || (chatting ? "" : "Talk to Friday");
+    if (buddy.label.textContent !== show) buddy.label.textContent = show;
+    buddy.label.style.display = show ? "" : "none";
+    buddy.el.classList.toggle("say", !!text);
+    buddy.el.classList.toggle("busy", chatting);
+  }
+  // The first click, tap or key anywhere turns the sound on
+  function wakeSound() { if (story.blocked && audioCtx) audioCtx.resume(); }
+  ["pointerup", "keydown", "click"].forEach(function (n) { window.addEventListener(n, wakeSound, true); });
+  var storyButton = document.getElementById("story-sound");
+  function storyShow() {
+    storyButton.setAttribute("aria-pressed", String(story.on));
+    storyButton.setAttribute("aria-label", "Friday's story: sound " + (story.on ? "on" : "off"));
+  }
+  storyShow();
+  storyButton.addEventListener("click", function () {
+    story.on = !story.on;
+    story.blocked = false;
+    if (!story.on) tourPause();
+    if (story.on) { getAudioCtx().resume(); if (story.stop) story.said[story.stop] = false; } else storyStop();
+    try { localStorage.setItem("friday-story", story.on ? "on" : "off"); } catch (err) { /* no storage */ }
+    storyShow();
+    frameBox.contentWindow.focus();
+  });
+  function buddyStart() {
+    if (story.on) STOPS.forEach(function (s, i) { setTimeout(function () { if (inTimeline) storyLoad(s[0]); }, i * 1200); });
+    buddy.last = buddy.still = performance.now();
+    if (!buddy.since) buddy.since = buddy.last;
+    if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
+  }
+  buddy.el.addEventListener("click", function () { buddy.still = performance.now(); orbTap(); });
+  // Scrolling and keys still work when the pointer is over Friday, the menu or the question box
+  window.addEventListener("wheel", function (e) {
+    if (!inTimeline || e.ctrlKey || (e.target.closest && e.target.closest(".chat-log"))) return;
+    e.preventDefault();
+    tellTimeline({ type: "wheel", by: e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? window.innerHeight : 1) });
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) {
+    if (!inTimeline || /INPUT|TEXTAREA/.test(e.target.tagName) || !/^(Arrow(Up|Down|Left|Right)|Page(Up|Down))$/.test(e.key)) return;
+    e.preventDefault();
+    tellTimeline({ type: "key", key: e.key });
+  });
+
   canvas.addEventListener("pointermove", function (e) {
     setPointer(e);
+    if (labOpen()) {
+      var f = fingers[e.pointerId];
+      if (f) {
+        var mx = e.clientX - f.x, my = e.clientY - f.y;
+        f.x = e.clientX; f.y = e.clientY;
+        var ids = Object.keys(fingers);
+        if (ids.length > 1) {
+          var a = fingers[ids[0]], b = fingers[ids[1]], gap = Math.hypot(a.x - b.x, a.y - b.y);
+          if (pinch) lab.zoomBy(pinch / Math.max(20, gap));
+          pinch = gap;
+          dragging = true;
+        } else {
+          if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) dragging = true;
+          if (dragging) lab.turn(mx * 0.0085, my * 0.006);
+        }
+      }
+      raycaster.setFromCamera(pointer, camera);
+      canvas.style.cursor = f && dragging ? "grabbing" : lab.pick(raycaster) >= 0 ? "pointer" : "grab";
+      hovered = null;
+      return;
+    }
     if (e.pointerType === "mouse") {
       view.yawGoal = pointer.x * 0.3;     // look around a little following the mouse
       hovered = pick();
@@ -1490,6 +2806,11 @@
     } else if (down) {
       var dx = e.clientX - down.x;        // touch: drag to turn
       if (Math.abs(dx) > 6) dragging = true;
+      if (deskFree()) {                   // swipe up: into the timeline
+        if (Math.abs(e.clientY - down.y) > 10) dragging = true;
+        if (down.y - e.clientY > 60) goIn();
+        else if (e.clientY - down.y > 60) diveGoal = 0;
+      }
       view.yawGoal = Math.max(-0.5, Math.min(0.5, down.yaw - dx * 0.004));
     }
   });
@@ -1500,15 +2821,30 @@
   canvas.addEventListener("pointerdown", function (e) {
     down = { x: e.clientX, y: e.clientY, yaw: view.yawGoal };
     dragging = false;
+    pinch = 0;
+    if (labOpen()) {
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(fingers).length > 1) dragging = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine without it */ }
+    }
   });
+  function liftFinger(e) { delete fingers[e.pointerId]; pinch = 0; }
+  canvas.addEventListener("pointercancel", function (e) { liftFinger(e); down = null; });
   canvas.addEventListener("pointerup", function (e) {
+    liftFinger(e);
     if (!down) return;
     var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
     if (dragging || moved > 8) return;
     setPointer(e);
+    if (labOpen()) {
+      raycaster.setFromCamera(pointer, camera);
+      var n = lab.pick(raycaster);
+      if (n >= 0) lab.select(n);
+      return;                      // an empty click keeps the 3D Lab open
+    }
     var section = pick();
-    if (section === "about") { if (talking) stopTalk(); else startTalk(); }
+    if (section === "about") orbTap();
     else if (section) openSection(section);
     else closePanel();
   });
@@ -1525,6 +2861,9 @@
 
   function animate() {
     requestAnimationFrame(animate);
+    // Rest while the opening animation covers the screen
+    if (started && window.FloydIntro && window.FloydIntro.covering) return;
+    if (inTimeline) return;                    // the timeline is on top
     var dt = Math.min(clock.getDelta(), 0.05);
     var t = clock.elapsedTime * motion;
 
@@ -1540,7 +2879,7 @@
     });
 
     // AI orb, with a pulse while it talks
-    talkLevel = lerp(talkLevel, talking ? 1 : 0, Math.min(1, dt * 4));
+    talkLevel = lerp(talkLevel, talking || speaking ? 1 : listening ? 0.6 : 0, Math.min(1, dt * 4));
     talkKick = Math.max(0, talkKick - dt * 4);
     fridayVoice = lerp(fridayVoice, fridayVoiceLevel(performance.now()), Math.min(1, dt * 12));
     var speak = talkLevel * 0.04 + fridayVoice * 0.12;
@@ -1562,7 +2901,7 @@
     // Glow for the open panel (and the orb while it talks)
     var k = Math.min(1, dt * 3);
     Object.keys(glowLevel).forEach(function (name) {
-      var on = currentSection === name || (name === "about" && talking);
+      var on = currentSection === name || (name === "about" && (talking || chatting));
       glowLevel[name] = lerp(glowLevel[name], on ? 1 : 0, k);
       var o = glowLevel[name] * glowSetup[name].strength * (0.85 + Math.sin(t * 2.4) * 0.15);
       halos[name].forEach(function (s) { s.material.opacity = o; });
@@ -1622,6 +2961,13 @@
       goldLight.intensity = goldLevel * (6 + goldVoice * 34);
     }
 
+    // Galaxy and 3D Lab
+    if (lab) {
+      var pop = updateLabPop(performance.now());
+      if (labOpen()) view.distGoal = labDistance();
+      lab.update(dt, t, labOpen(), pop || hovered === "lab");
+    }
+
     holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
     vaHolo.rotation.y = -0.45 + Math.sin(t * 0.35) * 0.15;
     vaFill.opacity = 0.2 + Math.sin(t * 6) * 0.03 + (Math.sin(t * 19 + 1) > 0.97 ? -0.12 : 0);
@@ -1633,6 +2979,7 @@
     // Camera: smooth movement toward its goals
     var ease = Math.min(1, dt * 2.5);
     view.yaw = lerp(view.yaw, view.yawGoal + Math.sin(t * 0.15) * 0.06, ease);
+    view.pitch = lerp(view.pitch, view.pitchGoal, ease);
     view.look.lerp(view.lookGoal, ease);
     view.dist = lerp(view.dist, view.distGoal, ease);
     view.shiftX = lerp(view.shiftX, view.shiftXGoal, ease);
@@ -1644,12 +2991,14 @@
       view.look.y + Math.sin(view.pitch) * view.dist,
       view.look.z + Math.cos(view.yaw) * cp * view.dist
     );
-    camera.lookAt(view.look);
+    var inside = updateDive(dt);
+    if (inTimeline) return;
+    camera.lookAt(inside > 0 ? diveLook : view.look);
 
     // Shift the picture so panels and the name block don't cover the focused object
-    var W = window.innerWidth, H = window.innerHeight;
-    if (Math.abs(view.shiftX) > 0.5 || Math.abs(view.shiftY) > 0.5) {
-      camera.setViewOffset(W, H, view.shiftX, view.shiftY, W, H);
+    var W = window.innerWidth, H = window.innerHeight, sx = view.shiftX * (1 - inside), sy = view.shiftY * (1 - inside);
+    if (Math.abs(sx) > 0.5 || Math.abs(sy) > 0.5) {
+      camera.setViewOffset(W, H, sx, sy, W, H);
     } else if (camera.view && camera.view.enabled) {
       camera.clearViewOffset();
     }
@@ -1659,8 +3008,17 @@
 
     if (!started) {
       started = true;
-      hideLoader();
+      if (lab) lab.prepare();
+      hideLoader({ orb: onScreen(orb, 0.55), galaxy: lab ? onScreen(lab.galaxy, 0.8) : onScreen(orb, 0.55) });
     }
+  }
+
+  // Middle and size of an object on the screen, in pixels
+  function onScreen(obj, size) {
+    var a = obj.position.clone().project(camera);
+    var b = obj.position.clone().add(V(size * (obj.userData.baseScale || 1), 0, 0)).project(camera);
+    var w = window.innerWidth / 2;
+    return { x: (a.x + 1) * w, y: (1 - a.y) * window.innerHeight / 2, r: Math.abs(b.x - a.x) * w };
   }
 
   window.addEventListener("resize", layout);

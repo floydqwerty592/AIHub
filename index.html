@@ -7,15 +7,17 @@
   <meta name="description" content="Floyd, E-commerce and AI Automation Specialist from Bataan, Philippines. Amazon product research, Shopify store builds, AI automation and virtual assistant work.">
   <meta name="theme-color" content="#05060f">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
   <!-- Loading screen -->
   <div id="loader">
-    <div class="loader-orb"></div>
-    <p>Loading workspace...</p>
+    <canvas id="intro-canvas" role="img" aria-label="Floyd"></canvas>
+    <p id="intro-title">E-commerce and AI Automation Specialist</p>
+    <div id="intro-enter"><button type="button" id="enter">Enter</button><p>Best with sound on</p></div>
   </div>
+  <script src="intro.js?v=10"></script>
 
   <!-- 3D scene goes here -->
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -30,6 +32,7 @@
       <button data-section="about">About me</button>
       <button data-section="projects">Projects</button>
       <button data-section="stores">Sample Stores</button>
+      <button data-section="lab">3D Lab</button>
       <button data-section="ecommerce">E-commerce</button>
       <button data-section="ai">AI Automation</button>
       <button data-section="va">Virtual Assistant</button>
@@ -47,11 +50,61 @@
     </div>
   </section>
 
+  <!-- Pops out of the galaxy on hover: a projector with the two 3D samples -->
+  <div id="lab-pop" class="lab-pop" aria-hidden="true">
+    <div class="lab-pop-beam"></div>
+    <div class="lab-pop-cards">
+      <button type="button" data-lab="map"><img src="images/lab-map.jpg" alt="" width="320" height="220"><span>Automation Map</span></button>
+      <button type="button" data-lab="product"><img src="images/lab-product.jpg" alt="" width="320" height="220"><span>Product Viewer</span></button>
+    </div>
+  </div>
+
+  <!-- Floyd's timeline (folder "timeline"). Scrolling on the desk goes through the monitor into it. -->
+  <iframe id="timeline" class="tl-frame" title="Floyd's timeline" tabindex="-1" aria-hidden="true"></iframe>
+  <!-- Friday stays at the side on the timeline. Click to talk, from anywhere. -->
+  <button type="button" id="buddy" class="buddy" aria-label="Talk to Friday"><canvas id="buddy-orb" aria-hidden="true"></canvas><span id="buddy-label"></span></button>
+  <button type="button" id="story-sound" class="story-sound" aria-pressed="true" aria-label="Friday's story: sound on">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18.5v-13L7.6 9.5z"/><path class="on" d="M15 8.800a4.600 4.600 0 0 1 0 6.400M17.600 6.200a8.200 8.200 0 0 1 0 11.600"/><path class="off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg>
+  </button>
+  <button type="button" id="tour-hint" class="tour-hint"><span></span><b>Scroll to explore</b></button>
+  <div id="tour-flash" class="tour-flash" aria-hidden="true"></div>
+
+  <!-- 3D Lab: next and previous project, zoom -->
+  <div id="lab-nav" class="lab-nav">
+    <button type="button" data-step="-1" aria-label="Previous project">&#8249;</button>
+    <p aria-live="polite"><b></b><span></span></p>
+    <button type="button" data-step="1" aria-label="Next project">&#8250;</button>
+    <i></i>
+    <button type="button" class="lab-zoom" data-zoom="1.15" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="lab-zoom" data-zoom="0.87" aria-label="Zoom in">+</button>
+  </div>
+
   <!-- Subtitles while the AI orb talks -->
   <div id="talk" class="talk" aria-live="polite" aria-hidden="true">
     <p id="subtitle"></p>
-    <button id="talk-stop" class="talk-stop" aria-label="Stop the voice">&#9632; Stop</button>
+    <button id="talk-stop" class="talk-stop" aria-label="Skip the introduction">Skip intro</button>
   </div>
+
+  <!-- Talk to Friday: opens by itself after the introduction -->
+  <section id="chat" class="chat" aria-label="Ask Friday about Floyd" aria-hidden="true">
+    <div class="chat-top">
+      <p class="chat-state" id="chat-state" role="status">Ask me anything about Floyd</p>
+      <button type="button" id="chat-go" class="chat-small chat-go" hidden></button>
+      <button type="button" id="chat-type" class="chat-small">Type instead</button>
+      <button type="button" id="chat-voice" class="chat-small" aria-pressed="true">Voice on</button>
+      <button type="button" id="chat-close" class="chat-small">Close</button>
+    </div>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-chips" id="chat-chips"></div>
+    <form class="chat-form" id="chat-form">
+      <button type="button" id="chat-mic" class="chat-mic" aria-label="Talk to Friday" title="Talk to Friday">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-2.6a8 8 0 0 0 7-7.9z"/></svg>
+      </button>
+      <input id="chat-input" type="text" maxlength="300" autocomplete="off" placeholder="Type a question" aria-label="Your question">
+      <button type="submit" class="chat-send">Ask</button>
+    </form>
+    <p class="chat-note" id="chat-note">Friday is an automated assistant. For anything important, email Floyd.</p>
+  </section>
 
   <!-- Hologram projector: base, light beam, particles, and the section content floating above -->
   <div id="holo" class="holo" data-pos="right" aria-hidden="true">
@@ -298,6 +351,50 @@
         </div>
       </article>
 
+      <!-- ===================== 3D LAB ===================== -->
+      <article class="section" data-section="lab">
+        <span class="tag">3D Lab</span>
+        <div class="lab-tabs" role="group" aria-label="Pick a 3D sample">
+          <button type="button" data-lab-tab="map" aria-pressed="true">Automation Map</button>
+          <button type="button" data-lab-tab="product" aria-pressed="false">Product Viewer</button>
+        </div>
+
+        <div class="lab-view" data-lab-view="map">
+          <h2>How my sourcing system runs</h2>
+          <p>Every little box is a product. Most get filtered out, and only the good ones reach the sheet.</p>
+          <button type="button" class="lab-btn" id="lab-tour">Follow one product</button>
+          <ol class="lab-steps" id="lab-nodes">
+            <li><button type="button"><b>Keepa</b><span>Price and sales history for Amazon products comes in on a schedule.</span></button></li>
+            <li><button type="button"><b>Script</b><span>My script applies my rules and drops everything that doesn't fit.</span></button></li>
+            <li><button type="button"><b>n8n</b><span>An hourly workflow looks for the same product in online shops and compares prices.</span></button></li>
+            <li><button type="button"><b>Google Sheet</b><span>Only matches worth a closer look are saved here, ready for the final check.</span></button></li>
+            <li><button type="button"><b>AI agent</b><span>It checks each step every few minutes and looks for problems.</span></button></li>
+            <li><button type="button"><b>Telegram</b><span>Status updates and problem alerts go straight to my phone.</span></button></li>
+          </ol>
+          <p class="small-note">A simplified map, not live data. Drag to turn it, click a card for details, or scroll for the next project.</p>
+        </div>
+
+        <div class="lab-view" data-lab-view="product" hidden>
+          <h2>A product you can spin</h2>
+          <p>Instead of flat photos, shoppers can turn the product, change its color and look inside.</p>
+          <div class="lab-row">
+            <div class="lab-colors" role="group" aria-label="Color">
+              <button type="button" data-color="midnight" aria-pressed="true" aria-label="Midnight" title="Midnight"></button>
+              <button type="button" data-color="pearl" aria-pressed="false" aria-label="Pearl" title="Pearl"></button>
+              <button type="button" data-color="violet" aria-pressed="false" aria-label="Violet" title="Violet"></button>
+            </div>
+            <button type="button" class="lab-btn" id="lab-apart" aria-pressed="false">Look inside</button>
+          </div>
+          <ol class="lab-steps" id="lab-spots">
+            <li><button type="button"><b>Ear cushions</b><span>Soft foam rings that sit around the ear, not on it.</span></button></li>
+            <li><button type="button"><b>Headband</b><span>Padded underneath, with metal sliders for the fit.</span></button></li>
+            <li><button type="button"><b>Metal plate</b><span>The outside plate. On a real store this could be a touch control.</span></button></li>
+            <li><button type="button"><b>Buttons and light</b><span>Three buttons and a status light under the right cup.</span></button></li>
+          </ol>
+          <p class="small-note">A made-up product, built fully in code. Drag to turn it, or scroll for the next project.</p>
+        </div>
+      </article>
+
       <!-- ===================== ECOMMERCE ===================== -->
       <article class="section" data-section="ecommerce">
         <p class="tag">E-commerce</p>
@@ -405,8 +502,9 @@
     <img src="" alt="">
   </div>
 
-  <!-- Three JS (plain script, works by double-clicking the file) -->
+  <!-- 3D: Three JS (plain script, works by double-clicking the file) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-  <script src="script.js"></script>
+  <script src="lab.js?v=10"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>
