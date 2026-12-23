@@ -2,24 +2,25 @@
    Opening animation (also works as the loading screen)
    Light particles gather into the name, the title fades in, then
    the particles fly into the purple orb and the galaxy as the
-   3D desk appears. Click, tap or press any key to skip it.
+   3D desk appears. It waits for Enter: browsers only allow sound
+   after a click or a key, and Friday needs his voice.
    ========================================================= */
 (function () {
   "use strict";
   var NAME = "Floyd.";       // the word the particles build
   var GATHER = 1.7;          // seconds to build the name
-  var HOLD = 1.7;            // seconds it stays, title included
   var FLY = 1.25;            // seconds to fly into the 3D scene
 
   var box = document.getElementById("loader");
   var canvas = document.getElementById("intro-canvas");
   var title = document.getElementById("intro-title");
+  var gate = document.getElementById("intro-enter");
   var g = canvas && canvas.getContext && canvas.getContext("2d");
   if (!box || !g) return;
 
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var W, H, dpr, parts = [], fontPx, count;
-  var clock = 0, last = 0, flyAt = -1, targets = null, skipped = false, done = false;
+  var clock = 0, last = 0, flyAt = -1, targets = null, entered = false, done = false;
   var api = window.FloydIntro = { covering: true, finish: finish };
   document.documentElement.classList.add("intro-on");
 
@@ -49,6 +50,7 @@
     canvas.width = W * dpr; canvas.height = H * dpr;
     fontPx = Math.round(Math.min(W * 0.27, H * 0.34, 300));
     title.style.top = Math.round(H * 0.44 + fontPx * 0.52 + 14) + "px";
+    gate.style.top = Math.round(H * 0.44 + fontPx * 0.52 + (W < 760 ? 84 : 98)) + "px";
 
     // Find where the letters are
     var t = document.createElement("canvas");
@@ -112,8 +114,9 @@
     last = now;
     clock += dt;
 
-    if (clock > GATHER * 0.8 || skipped) title.classList.add("show");
-    if (targets && flyAt < 0 && (skipped || clock > GATHER + HOLD)) startFly();
+    if (clock > GATHER * 0.8) title.classList.add("show");
+    if (targets && clock > GATHER && !gate.classList.contains("show")) { gate.classList.add("show"); }
+    if (targets && entered && flyAt < 0) startFly();
 
     var fly = flyAt < 0 ? 0 : (clock - flyAt) / FLY;
     if (fly > 1.25 || (fly > 0 && (calm || targets.none) && fly > 0.6)) { end(); return; }
@@ -171,17 +174,18 @@
     api.covering = false;
     document.documentElement.classList.remove("intro-on");
     box.style.display = "none";
-    window.removeEventListener("keydown", skip);
+    window.removeEventListener("keydown", key);
     window.removeEventListener("resize", build);
     parts = [];
   }
 
-  function skip() { skipped = true; if (targets) startFly(); }
-  box.addEventListener("pointerdown", skip);
-  window.addEventListener("keydown", skip);
+  function go() { entered = true; if (targets && clock > 0.4) startFly(); }
+  function key(e) { if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); go(); } }
+  box.addEventListener("click", go);              // the button, or anywhere on the screen
+  window.addEventListener("keydown", key);
   window.addEventListener("resize", build);
   // Never keep a visitor stuck here if something fails to load
-  setTimeout(function () { if (!targets) { targets = { none: true }; skipped = true; } }, 12000);
+  setTimeout(function () { if (!targets) { targets = { none: true }; } }, 12000);
 
   build();
   requestAnimationFrame(function (n) { last = n; draw(n); });

@@ -562,6 +562,8 @@
     }).catch(function () { return false; });
   }
   var answerAnalyser = null, answerFreq = null;
+  // the first click (Enter) lets the page make sound for the rest of the visit
+  window.addEventListener("click", function () { if ((window.AudioContext || window.webkitAudioContext) && getAudioCtx().state === "suspended") audioCtx.resume(); }, { once: true });
   function needAnalyser() {
     if (answerAnalyser) return;
     answerAnalyser = getAudioCtx().createAnalyser();
@@ -2511,7 +2513,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=9#in";
+    frameBox.src = "timeline/index.html?v=10#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") &&

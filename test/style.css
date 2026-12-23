@@ -68,6 +68,14 @@ a { color: inherit; }
   transition: opacity 0.7s ease, transform 0.7s ease;
 }
 #intro-title.show { opacity: 1; transform: none; }
+#intro-enter { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity 0.6s, transform 0.6s, visibility 0s linear 0.6s; }
+#intro-enter.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.6s, transform 0.6s; }
+#loader.open #intro-enter { opacity: 0; transform: translateY(-8px); transition: opacity 0.25s, transform 0.25s; }
+#enter { min-width: 168px; min-height: 54px; padding: 0 40px; border: 1px solid rgba(190, 165, 255, 0.75); border-radius: 999px; font: inherit; font-size: 18px; font-weight: 600; color: #fff; cursor: pointer; background: linear-gradient(90deg, rgba(63, 130, 255, 0.55), rgba(150, 80, 255, 0.6)); box-shadow: 0 0 26px rgba(122, 90, 255, 0.45); transition: box-shadow 0.25s, border-color 0.25s; }
+#enter:hover { border-color: #fff; box-shadow: 0 0 40px rgba(140, 100, 255, 0.8); }
+#enter:focus { outline: none; }
+#enter:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+#intro-enter p { margin-top: 13px; font-size: 14px; color: #aaa6d6; }
 #loader.open #intro-title { opacity: 0; transform: translateY(-8px); transition-duration: 0.35s; }
 /* Name, menu and labels wait until the 3D desk appears */
 .topbar, #labels { transition: opacity 0.7s ease 0.8s; }
