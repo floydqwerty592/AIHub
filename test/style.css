@@ -1357,3 +1357,14 @@ a { color: inherit; }
 }
 .in-timeline .chat[data-view="text"] .chat-top { flex-wrap: wrap; }
 .in-timeline .chat[data-view="text"] .chat-state { flex: 1 1 100%; }
+
+/* Sound on or off for the story Friday tells on the timeline */
+.story-sound { position: fixed; right: 72px; bottom: 164px; z-index: 39; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid rgba(180, 140, 255, 0.5); background: rgba(14, 8, 44, 0.7); opacity: 0; visibility: hidden; transition: opacity 0.4s; }
+.in-timeline .story-sound { opacity: 1; visibility: visible; }
+.in-timeline.talk-open .story-sound { opacity: 0; visibility: hidden; }
+.story-sound:hover { border-color: #fff; }
+.story-sound:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.story-sound svg { width: 21px; height: 21px; margin: auto; display: block; fill: #fff; }
+.story-sound .on, .story-sound .off { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.story-sound[aria-pressed="true"] .off, .story-sound[aria-pressed="false"] .on { display: none; }
+@media (max-width: 760px) { .story-sound { right: 28px; top: 172px; bottom: auto; width: 40px; height: 40px; } }
