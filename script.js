@@ -97,6 +97,7 @@
     closeChat();
     closePanel();
   });
+  document.querySelector("[data-hire]").addEventListener("click", function () { openSection("contact"); });
   panelClose.addEventListener("click", closePanel);
 
   // Picture zoom
@@ -112,6 +113,33 @@
     lightbox.classList.remove("open");
     lightbox.setAttribute("aria-hidden", "true");
   }
+  // The run on the middle monitor, opened big. "from" = where it grows out of, in pixels {x, y, w}
+  var runBox = document.getElementById("run-video");
+  var runBig = runBox.querySelector("video");
+  function runOpen() { return runBox.classList.contains("open"); }
+  function openRun(from) {
+    var frame = runBox.querySelector(".run-frame");
+    runBig.poster = "images/sourcing-demo.jpg";
+    if (!runBig.src) runBig.src = "images/sourcing-demo.mp4?v=1";
+    runBox.style.setProperty("--fx", (from ? from.x - window.innerWidth / 2 : 0) + "px");
+    runBox.style.setProperty("--fy", (from ? from.y - window.innerHeight / 2 : 0) + "px");
+    runBox.style.setProperty("--fs", from ? Math.max(0.05, from.w / frame.offsetWidth) : 0.6);
+    void frame.offsetWidth;
+    runBox.classList.add("open");
+    runBox.setAttribute("aria-hidden", "false");
+    try { runBig.currentTime = 0; } catch (err) { /* not loaded yet */ }
+    var p = runBig.play();
+    if (p && p.catch) p.catch(function () { /* the play button is there */ });
+    runBox.querySelector(".lightbox-close").focus({ preventScroll: true });
+  }
+  function closeRun() {
+    runBox.classList.remove("open");
+    runBox.setAttribute("aria-hidden", "true");
+    runBig.pause();
+    onRunClose();
+  }
+  var onRunClose = function () {};
+  runBox.addEventListener("click", function (e) { if (e.target !== runBig) closeRun(); });
   document.querySelectorAll(".zoomable").forEach(function (img) {
     img.addEventListener("click", function () { openZoom(img); });
   });
@@ -119,7 +147,8 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (lightbox.classList.contains("open")) closeZoom();
+    if (runOpen()) closeRun();
+    else if (lightbox.classList.contains("open")) closeZoom();
     else if (talking) stopTalk();
     else if (chatting) closeChat();
     else closePanel();
@@ -354,6 +383,8 @@
       a: "Floyd builds automations that run on their own: sourcing bots, scheduled AI agents, dashboards and spreadsheet automations. He uses Claude and ChatGPT every day, and he checks the output before it goes live." },
     { k: /\b3-?d\b|\blab\b|galaxy|viewer|n8n|telegram|automation map/i, w: 5, s: "lab",
       a: "That's in the 3D Lab. There's a map of how Floyd's sourcing system runs, from Keepa to a Telegram alert, and a product you can turn, recolor and take apart." },
+    { k: /command cent|stock check|restock|out of stock/i, w: 6, s: "ecommerce",
+      a: "The Amazon Command Center is an app Floyd built for his daily work. One button opens every sold-out product at its shop, reads the stock and the price, and lists only what's worth buying again." },
     { k: /project|portfolio|built|build|sample|show me|see (his|your) work|proof|result/i, w: 2, s: "projects",
       a: "His main project is an online arbitrage sourcing system built with Claude. It has reviewed over 43,000 deals in one scan and covers more than 330 suppliers. He also built an A2A flip scanner and an hourly AI run agent." },
     { k: /virtual assistant|\bva\b|admin|customer (service|support)|cold call|data entry|canva/i, w: 4, s: "va",
@@ -382,20 +413,19 @@
                         ai: "AI Automation", va: "Virtual Assistant", lab: "3D Lab", contact: "Contact" };
   // Friday as a guide: words -> a place on the timeline [stop, how far into it]. First match wins.
   var PLACES = [
-    [/product viewer|spin the product|headphone/i, "lab", 0.6],
-    [/automation map/i, "lab", 0.38],
-    [/\b3 ?-?d\b|\blab\b|galaxy|milky way/i, "lab", 0.15],
-    [/vape ?lyf|vape ?life/i, "ecommerce", 0.61],
-    [/baby needs|baby store/i, "ecommerce", 0.76],
-    [/eden'?s? ?motions?/i, "ecommerce", 0.9],
-    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "ecommerce", 0.61],
-    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.07],
-    [/virtual assist|\bv\.?a\.?\b|customer (service|support)|admin work|data entry/i, "va", 0.25],
-    [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.18],
-    [/result|project|portfolio|\bworks?\b/i, "ai", 0.91],
+    [/command cent|stock check|restock|out of stock|sold.?out/i, "ecommerce", 0.23],
+    [/vape ?lyf|vape ?life/i, "shop", 0.6],
+    [/baby needs|baby store/i, "shop", 0.6],
+    [/eden'?s? ?motions?/i, "shop", 0.6],
+    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "shop", 0.6],
+    [/n8n|workflow|automat|\ba\.?i\.?\b/i, "n8n", 0.7],
+    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.17],
+    [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.23],
+    [/result|project|portfolio|\bworks?\b/i, "ai", 0.93],
     [/contact|\bhire\b|e-?mail|upwork|online ?jobs|reach (him|floyd)/i, "contact", 0.75],
     [/20(16|17|18|19)|teach|esl/i, "years", 0.19],
-    [/202[01]|real estate|cold call/i, "years", 0.44],
+    [/202[01]|real estate|cold call/i, "years", 0.22],
+    [/2022/, "years", 0.62],
     [/about (him|floyd)|history|experience|background|journey|story|timeline|career|2022/i, "years", 0.19]
   ];
   var WANTS = /\b(show|see|seeing|view|watch|look(ing)? at|take (me|us)|bring (me|us)|go (back )?to|go(ing)? (over )?there|open|jump|where (is|are|can)|visit|check( out)?|(know|hear|learn|tell me) (a bit |a little )?more|more (about|on|of)|walk (me|us)|guide (me|us)|navigate|move to|scroll to|explore|(i)?pakita|patingin|tingnan|makita|dalhin|punta|pumunta)\b/i;
@@ -408,7 +438,7 @@
     var clean = q.replace(/[?.!,]/g, " ").replace(/\b(please|hey|hi|ok(ay)?|friday|now|thanks?|can you|could you)\b/gi, " ").replace(/\s+/g, " ").trim();
     if (/^(next|continue|keep going|go on|move on|go next|next (one|part|stop)|scroll( down)?)$/i.test(clean)) return { step: 1 };
     if (/^((go )?back|previous|go up|scroll up|last one)$/i.test(clean)) return { step: -1 };
-    if (/^(start over|restart|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "years", u: 0.03 };
+    if (/^(start over|restart|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "n8n", u: 0 };
     if (/\b(home|the desk|main page|main screen)$/i.test(clean) && /\b(go|back|take|return|show)\b/i.test(clean)) return { desk: true };
     var p = findPlace(clean);
     if (!p) return null;
@@ -416,8 +446,8 @@
     return short || WANTS.test(clean) ? p : null;
   }
   // The same places by the names Friday's server uses
-  var TAGS = { amazon: ["ecommerce", 0.18], stores: ["ecommerce", 0.61], vapelyf: ["ecommerce", 0.61], baby: ["ecommerce", 0.76], edens: ["ecommerce", 0.9],
-               automation: ["ai", 0.07], projects: ["ai", 0.91], va: ["va", 0.25], lab: ["lab", 0.15], map: ["lab", 0.38], product: ["lab", 0.6],
+  var TAGS = { amazon: ["ecommerce", 0.23], stores: ["shop", 0.6], vapelyf: ["shop", 0.6], baby: ["shop", 0.6], edens: ["shop", 0.6],
+               automation: ["n8n", 0.7], projects: ["ai", 0.93],
                years: ["years", 0.19], contact: ["contact", 0.75] };
   function tagOf(p) { for (var k in TAGS) if (p && TAGS[k][0] === p.id && Math.abs(TAGS[k][1] - p.u) < 0.001) return k; return p ? p.id : ""; }
   var onScreen = function () { return currentSection ? SECTION_NAMES[currentSection] : "the opening scene, Floyd's 3D desk"; };
@@ -577,40 +607,34 @@
      Each line plays once, when the visitor reaches its stop. The recordings are
      images/story-<name>.mp3. If one is missing, the server makes it. */
   var STORY = {
-    "start": "Welcome to Floyd's timeline. I'm Friday, and I'll be your guide. Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines. Keep scrolling, and let's go back to where it all began.",
-    "y2016": "It's 2016. Floyd gets his first online job, teaching English as a second language. Just him, a computer, and students on the other side of the screen. He's worked online ever since.",
-    "y2020": "Around 2020, he becomes a virtual assistant for real estate, making cold calls and collecting data. Then he moves into market research, talking to people all over the US.",
+    "hi": "I'm Friday, and I'll be your guide. Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines.",
     "y2022": "In 2022, he finds his focus. Amazon. He researches products for sellers in the US and UK, and checks the sales, the fees and the competition before anything makes the list.",
-    "now": "And this is now. One timeline, four worlds. E-commerce, AI automation, virtual assistant work, and his 3D Lab. Pick one, or click me and tell me what you want to see.",
-    "e1": "First, e-commerce. Floyd finds profitable products for Amazon sellers in the US and UK, through online arbitrage, wholesale, and Amazon-to-Amazon flips.",
+    "four": "And this is now. One timeline, four worlds. Pick one, or click me and tell me what you want to see.",
+    "cc1": "Floyd finds profitable products for Amazon sellers in the US and UK, through online arbitrage, wholesale, and Amazon-to-Amazon flips.",
+    "cc2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
     "e2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
-    "e3": "He also builds Shopify stores from scratch. This one is VapeLyf.",
-    "e4": "This is Baby Needs Covered, with 146 products in 9 categories.",
-    "e5": "And this is Edens Motions, for RC cars, model kits and hobby supplies.",
-    "a1": "This is how his sourcing system thinks. Every small cube you see is a product.",
     "a2": "Step one is Keepa. Price and sales history for Amazon products comes in on a schedule.",
     "a3": "Step two. His own script applies his rules, and drops everything that doesn't fit.",
     "a4": "Step three is n8n. Every hour, it looks for the same product in online shops, and compares the prices.",
     "a5": "Step four. Only the matches worth a closer look are saved to a Google Sheet.",
     "a6": "And step five. An AI agent checks every step, and sends alerts to his phone through Telegram.",
+    "av": "This is how his sourcing system thinks.",
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
-    "v1": "This is virtual assistant work. Orders, refunds, listings, customer messages, spreadsheets. It can get messy.",
-    "v2": "Floyd sorts it out every day, so you can focus on growing your business.",
-    "l1": "And this is his 3D Lab. Every project has its own place in this galaxy.",
-    "l2": "The Automation Map shows his whole sourcing system as a 3D model.",
-    "l3": "The Product Viewer lets shoppers turn a product around, instead of looking at flat photos.",
-    "l4": "And the timeline you're flying through right now? That's one of his projects too.",
+    "n2": "Every hour, it looks for the same product in online shops, and compares the prices.",
+    "s1": "He also builds Shopify stores from scratch.",
+    "s2": "This is Baby Needs Covered, with 146 products in 9 categories.",
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
-  // name, place, from, to. The first five also play by themselves while scrolling.
-  var STOPS = [["start", "years", -1, 0.078], ["y2016", "years", 0.09, 0.31], ["y2020", "years", 0.34, 0.55], ["y2022", "years", 0.58, 0.8], ["now", "split", 0.3, 0.9]];
+  // name, place, from, to. These also play by themselves while scrolling.
+  var STOPS = [["hi", "n8n", -1, 0.42], ["n2", "n8n", 0.56, 0.93], ["av", "ai", 0.08, 0.265], ["y2022", "years", 0.5, 0.78], ["four", "split", 0.3, 0.9],
+    ["cc1", "ecommerce", 0.154, 0.365], ["cc2", "ecommerce", 0.397, 0.6]];
   // On a tour the camera glides through these while the line plays
-  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.13, 0.25], y2020: ["years", 0.39, 0.5], y2022: ["years", 0.63, 0.75], now: ["split", 0.45, 0.76],
-    e1: ["ecommerce", 0.13, 0.25], e2: ["ecommerce", 0.36, 0.47], e3: ["ecommerce", 0.58, 0.64], e4: ["ecommerce", 0.73, 0.79], e5: ["ecommerce", 0.87, 0.92],
-    a1: ["ai", 0.05, 0.095], a2: ["ai", 0.17, 0.23], a3: ["ai", 0.315, 0.375], a4: ["ai", 0.46, 0.52], a5: ["ai", 0.605, 0.665], a6: ["ai", 0.75, 0.81], a7: ["ai", 0.89, 0.945],
-    v1: ["va", 0.17, 0.37], v2: ["va", 0.6, 0.82], l1: ["lab", 0.1, 0.21], l2: ["lab", 0.35, 0.44], l3: ["lab", 0.57, 0.67], l4: ["lab", 0.8, 0.9], c1: ["contact", 0.55, 0.9] };
-  var TOURS = { years: "start y2016 y2020 y2022 now", amazon: "e1 e2", ecommerce: "e1 e2 e3 e4 e5", stores: "e3 e4 e5", automation: "a1 a2 a3 a4 a5 a6 a7", va: "v1 v2", lab: "l1 l2 l3 l4" };
-  TOURS.all = [TOURS.years, TOURS.ecommerce, TOURS.automation, TOURS.va, TOURS.lab, "c1"].join(" ");
+  var STEPS = { hi: ["n8n", 0.0, 0.22], y2022: ["years", 0.54, 0.72], four: ["split", 0.45, 0.76],
+    cc1: ["ecommerce", 0.218, 0.333], cc2: ["ecommerce", 0.422, 0.563], e2: ["ecommerce", 0.733, 0.828],
+    av: ["ai", 0.11, 0.235], a2: ["ai", 0.337, 0.385], a3: ["ai", 0.452, 0.5], a4: ["ai", 0.567, 0.615], a5: ["ai", 0.681, 0.729], a6: ["ai", 0.796, 0.844], a7: ["ai", 0.905, 0.955],
+    n2: ["n8n", 0.3, 0.82], s1: ["shop", 0.16, 0.33], s2: ["shop", 0.42, 0.75], c1: ["contact", 0.55, 0.9] };
+  var TOURS = { years: "y2022 four", amazon: "cc1 cc2", ecommerce: "cc1 cc2", stores: "s1 s2", automation: "n2 av a2 a3 a4 a5 a6 a7", va: "n2 av", lab: "s1 s2" };
+  TOURS.all = ["hi", TOURS.automation, TOURS.ecommerce, TOURS.stores, TOURS.years, "c1"].join(" ");
   TOURS.projects = TOURS.map = TOURS.automation;
   TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
   TOURS.product = TOURS.lab;
@@ -622,9 +646,16 @@
       if (!r.ok) throw new Error("no sound");
       return r.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(d, ok, no); }); });
     };
-    story.sound[name] = fetch("images/story-" + name + ".mp3").then(decode).catch(function () {
+    story.sound[name] = fetch("images/story-" + name + ".mp3?v=20").then(decode).catch(function () {
       if (!FRIDAY_URL) throw new Error("no server");
-      return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }).then(decode);
+      var ask = function () { return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }); };
+      if (!window.caches) return ask().then(decode);
+      var key = "story-line?" + encodeURIComponent(STORY[name]);
+      return caches.open("friday-story").then(function (box) {
+        return box.match(key).then(function (kept) {
+          return kept || ask().then(function (r) { if (r.ok) box.put(key, r.clone()).catch(function () { /* no room */ }); return r; });
+        });
+      }, ask).then(decode);
     });
     story.sound[name].catch(function () { /* stays quiet */ });
     return story.sound[name];
@@ -737,7 +768,7 @@
     if (here !== story.stop) { story.stop = here; story.since = now; }
     if (!story.on || chatting || talking || speaking || listening) { if (story.now) storyStop(); return; }
     // a line goes on until the next stop, but not into another part of the timeline
-    if (story.now && ((here && here !== story.now && !story.said[here]) || (id !== "years" && id !== "split"))) storyStop();
+    if (story.now && ((here && here !== story.now && !story.said[here]) || STEPS[story.now][0] !== id && !(id === "split" && STEPS[story.now][0] === "years"))) storyStop();
     if (!here || story.said[here] || story.now || now - story.since < 350) return;
     var ctx = getAudioCtx();
     if (ctx.state !== "running") {
@@ -1579,10 +1610,42 @@
 
     m.position.set(spot.x, 1.875, spot.z);
     m.rotation.y = spot.ry;
-    register("ai", m, hitBox(1.7, 1.1, 0.3));
+    register(i === 1 ? "run" : "ai", m, hitBox(1.7, 1.1, 0.3));
     scene.add(m);
     if (i === 1) centerMonitor = m;
   });
+
+  // Middle screen: a real run of the sourcing system, playing over and over without sound.
+  // The chart stays on the screen until the video plays (or when it can't).
+  var runVideo = null;
+  function startRunVideo() {
+    if (runVideo || reduceMotion) return;
+    var v = runVideo = document.createElement("video");
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.preload = "auto";
+    v.addEventListener("playing", function () {
+      var t = new THREE.VideoTexture(v);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.generateMipmaps = true;                    // keeps the small picture sharp from the desk
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      monitorScreens[1].material.map = t;
+      monitorScreens[1].material.needsUpdate = true;
+    }, { once: true });
+    v.src = "images/sourcing-run.mp4?v=1";
+  }
+  // plays only while the desk is showing
+  function updateRunVideo() {
+    if (!runVideo) return;
+    var show = started && !inTimeline && !document.hidden && !runOpen();
+    if (show && runVideo.paused && !runVideo.asked) {
+      runVideo.asked = true;
+      var p = runVideo.play();
+      var later = function () { setTimeout(function () { runVideo.asked = false; }, 1500); };
+      if (p && p.then) p.then(function () { runVideo.asked = false; }, later); else later();
+    } else if (!show && !runVideo.paused) runVideo.pause();
+  }
+  setInterval(updateRunVideo, 400);
 
   // Soft blue light from the screens
   var screenLight = new THREE.PointLight(BLUE, 6, 6, 2);
@@ -2278,6 +2341,7 @@
     // yPhone: on phones the orb label sits under the orb, and the monitors label on the monitors
     { section: "about", text: "Click to know more about me", obj: orb, y: 1.15, yPhone: -1.0, talk: true },
     { section: "ai", text: "AI Automation", obj: centerMonitor, y: 0.72, yPhone: -0.6 },
+    { section: "run", text: "Click to expand", obj: centerMonitor, y: -0.86, yPhone: -1.02, run: true },
     { section: "ecommerce", text: "E-commerce", obj: function () { return parcels[0]; }, y: 0.62 },
     { section: "va", text: "Virtual Assistant", obj: vaHolo, y: 0.6 },
     { section: "stores", text: "Sample Stores", obj: cart, y: 0.85 },
@@ -2288,10 +2352,11 @@
   var talkLabel = null;
   labelDefs.forEach(function (def) {
     var el = document.createElement("button");
-    el.className = "label" + (def.talk ? " talk-label" : "");
+    el.className = "label" + (def.talk ? " talk-label" : "") + (def.run ? " run-label" : "");
     el.textContent = def.text;
     el.addEventListener("click", function () {
       if (def.talk) orbTap();
+      else if (def.run) growRun();
       else openSection(def.section);
     });
     labelsWrap.appendChild(el);
@@ -2354,6 +2419,14 @@
     raycaster.setFromCamera(pointer, camera);
     var hits = raycaster.intersectObjects(clickTargets, false);
     return hits.length ? hits[0].object.userData.section : null;
+  }
+
+  // the middle monitor grows into the big video
+  function growRun() {
+    var a = new THREE.Vector3(-0.76, 0, 0.04).applyMatrix4(centerMonitor.matrixWorld).project(camera);
+    var b = new THREE.Vector3(0.76, 0, 0.04).applyMatrix4(centerMonitor.matrixWorld).project(camera);
+    openRun({ x: ((a.x + b.x) / 4 + 0.5) * window.innerWidth, y: (0.5 - (a.y + b.y) / 4) * window.innerHeight,
+              w: Math.abs(b.x - a.x) / 2 * window.innerWidth });
   }
 
   /* ---------- 3D Lab: panel buttons, hover projector, turn and zoom ---------- */
@@ -2513,10 +2586,10 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=10#in";
+    frameBox.src = "timeline/index.html?v=20#in";
   }
   function deskFree() {
-    return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") &&
+    return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
       timelineState !== "failed" && !(window.FloydIntro && window.FloydIntro.covering);
   }
   function enterTimeline(how, id, u) {
@@ -2566,7 +2639,13 @@
     else if (m.type === "at") { buddy.vel = m.vel; buddy.end = m.end; buddy.ex = m.x; buddy.ey = m.y; buddy.at = m.on; buddy.id = m.id; buddy.u = m.u; if (Math.abs(m.vel) > 0.05) buddy.still = performance.now(); }
     else if (m.type === "back" && m.esc && chatting) { tellTimeline({ type: "wake" }); closeChat(); }
     else if (m.type === "back") leaveTimeline(false);
-    else if (m.type === "open" && document.querySelector('.section[data-section="' + m.section + '"]')) {
+    else if (m.type === "open" && m.section === "run") {
+      tourPause();
+      storyStop();
+      tellTimeline({ type: "pause" });
+      onRunClose = function () { onRunClose = function () {}; if (inTimeline) { tellTimeline({ type: "resume" }); frameBox.contentWindow.focus(); } };
+      openRun();
+    } else if (m.type === "open" && document.querySelector('.section[data-section="' + m.section + '"]')) {
       if (m.which) labWanted = m.which;
       openSection(m.section);
     } else if (m.type === "talk") { if (!chatting || (!listening && !speaking)) orbTap(); }
@@ -2574,6 +2653,7 @@
   // get it ready quietly once the desk is showing
   (function waitForDesk() {
     if (!started || (window.FloydIntro && window.FloydIntro.covering)) { setTimeout(waitForDesk, 400); return; }
+    startRunVideo();
     setTimeout(loadTimeline, 1500);
   })();
   function goIn() { loadTimeline(); if (deskFree()) diveGoal = 1; }
@@ -2758,7 +2838,7 @@
     frameBox.contentWindow.focus();
   });
   function buddyStart() {
-    if (story.on) STOPS.forEach(function (s, i) { setTimeout(function () { if (inTimeline) storyLoad(s[0]); }, i * 1200); });
+    if (story.on) ["hi", "n2"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
     buddy.last = buddy.still = performance.now();
     if (!buddy.since) buddy.since = buddy.last;
     if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
@@ -2845,6 +2925,7 @@
     }
     var section = pick();
     if (section === "about") orbTap();
+    else if (section === "run") growRun();
     else if (section) openSection(section);
     else closePanel();
   });

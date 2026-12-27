@@ -164,6 +164,21 @@ a { color: inherit; }
   gap: 7px;
   margin-top: 16px;
 }
+.hero-act { margin-top: 20px; }
+.hire {
+  min-height: 48px;
+  padding: 0 30px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(90deg, #3a86f0, #9250f5);
+  box-shadow: 0 0 26px rgba(130, 80, 255, 0.45);
+  pointer-events: auto;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.hire:hover, .hire:focus-visible { transform: translateY(-2px); box-shadow: 0 0 36px rgba(130, 80, 255, 0.75); }
+.hero.hide .hire, .hero.away .hire, .in-timeline .hire { pointer-events: none; }
 .hero-tags span {
   padding: 6px 12px;
   border-radius: 999px;
@@ -1095,6 +1110,35 @@ a { color: inherit; }
 .zoomable { cursor: zoom-in; transition: border-color 0.2s, transform 0.2s; }
 .zoomable:hover { border-color: var(--blue); transform: translateY(-2px); }
 
+/* ============ The run on the monitor, opened big ============ */
+.run-video {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(3, 4, 12, 0.88);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s, visibility 0s linear 0.45s;
+  cursor: zoom-out;
+}
+.run-video.open { opacity: 1; visibility: visible; transition: opacity 0.35s; }
+.run-frame {
+  width: min(94vw, calc((100vh - 120px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(150, 120, 255, 0.6);
+  box-shadow: 0 0 60px rgba(122, 75, 255, 0.45);
+  transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.6));
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.run-video.open .run-frame { transform: none; }
+.run-frame video { display: block; width: 100%; height: 100%; background: #0c0d12; cursor: default; }
+.label.run-label::before { content: "\2922"; margin-right: 7px; color: #5ed0ff; }
+@media (prefers-reduced-motion: reduce) { .run-frame { transition: none; } }
+
 /* ============ Picture zoom ============ */
 .lightbox {
   position: fixed;
@@ -1272,6 +1316,8 @@ a { color: inherit; }
   .hero-name { font-size: 40px; }
   .hero-title { font-size: 17px; margin-top: 6px; }
   .hero-tags { gap: 6px; margin-top: 10px; }
+  .hero-act { position: absolute; top: 14px; right: 0; margin: 0; }
+  .hire { min-height: 44px; padding: 0 22px; font-size: 16px; }
   .hero-tags span { font-size: 11.5px; padding: 5px 10px; }
 
   .label { font-size: 11px; padding: 4px 9px; }
