@@ -607,22 +607,22 @@
      Each line plays once, when the visitor reaches its stop. The recordings are
      images/story-<name>.mp3. If one is missing, the server makes it. */
   var STORY = {
-    "hi": "Hi, I'm Friday, Floyd's AI assistant. This is what he does. He takes messy, daily work, and turns it into one system. Keep scrolling, and watch it come together.",
+    "hi": "I'm Friday, and I'll be your guide. Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines.",
     "y2022": "In 2022, he finds his focus. Amazon. He researches products for sellers in the US and UK, and checks the sales, the fees and the competition before anything makes the list.",
-    "four": "And this is now. One timeline, four worlds. Amazon, AI automation, virtual assistant work, and Shopify stores. Pick one, or click me and tell me what you want to see.",
-    "cc1": "This is the Amazon Command Center. Floyd built it for his daily Amazon work, so the stock checks, the sourcing runs and the alerts are all on one screen.",
-    "cc2": "Here's how it works. He presses one button, and it opens every sold-out product at its shop, one page at a time. It reads the stock and the price, and lists only what's worth buying again.",
+    "four": "And this is now. One timeline, four worlds. Pick one, or click me and tell me what you want to see.",
+    "cc1": "Floyd finds profitable products for Amazon sellers in the US and UK, through online arbitrage, wholesale, and Amazon-to-Amazon flips.",
+    "cc2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
     "e2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
     "a2": "Step one is Keepa. Price and sales history for Amazon products comes in on a schedule.",
     "a3": "Step two. His own script applies his rules, and drops everything that doesn't fit.",
     "a4": "Step three is n8n. Every hour, it looks for the same product in online shops, and compares the prices.",
     "a5": "Step four. Only the matches worth a closer look are saved to a Google Sheet.",
     "a6": "And step five. An AI agent checks every step, and sends alerts to his phone through Telegram.",
-    "av": "And this is the real thing, working. It searches for each product and reads the shops by itself.",
+    "av": "This is how his sourcing system thinks.",
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
-    "n2": "One n8n workflow. It runs every hour, and checks the prices by itself.",
-    "s1": "And this is his Shopify work. Every store starts in pieces. Products, photos, menus, shipping and policies.",
-    "s2": "Floyd puts it all together, into a full store built from scratch and ready to sell.",
+    "n2": "Every hour, it looks for the same product in online shops, and compares the prices.",
+    "s1": "He also builds Shopify stores from scratch.",
+    "s2": "This is Baby Needs Covered, with 146 products in 9 categories.",
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
   // name, place, from, to. These also play by themselves while scrolling.
@@ -633,7 +633,7 @@
     cc1: ["ecommerce", 0.218, 0.333], cc2: ["ecommerce", 0.422, 0.563], e2: ["ecommerce", 0.733, 0.828],
     av: ["ai", 0.11, 0.235], a2: ["ai", 0.337, 0.385], a3: ["ai", 0.452, 0.5], a4: ["ai", 0.567, 0.615], a5: ["ai", 0.681, 0.729], a6: ["ai", 0.796, 0.844], a7: ["ai", 0.905, 0.955],
     n2: ["n8n", 0.3, 0.82], s1: ["shop", 0.16, 0.33], s2: ["shop", 0.42, 0.75], c1: ["contact", 0.55, 0.9] };
-  var TOURS = { years: "y2022 four", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2", stores: "s1 s2", automation: "n2 av a2 a3 a4 a5 a6 a7", va: "n2 av", lab: "s1 s2" };
+  var TOURS = { years: "y2022 four", amazon: "cc1 cc2", ecommerce: "cc1 cc2", stores: "s1 s2", automation: "n2 av a2 a3 a4 a5 a6 a7", va: "n2 av", lab: "s1 s2" };
   TOURS.all = ["hi", TOURS.automation, TOURS.ecommerce, TOURS.stores, TOURS.years, "c1"].join(" ");
   TOURS.projects = TOURS.map = TOURS.automation;
   TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
@@ -646,7 +646,7 @@
       if (!r.ok) throw new Error("no sound");
       return r.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(d, ok, no); }); });
     };
-    story.sound[name] = fetch("images/story-" + name + ".mp3").then(decode).catch(function () {
+    story.sound[name] = fetch("images/story-" + name + ".mp3?v=20").then(decode).catch(function () {
       if (!FRIDAY_URL) throw new Error("no server");
       var ask = function () { return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }); };
       if (!window.caches) return ask().then(decode);
@@ -2586,7 +2586,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=19#in";
+    frameBox.src = "timeline/index.html?v=20#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
