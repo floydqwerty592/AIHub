@@ -97,6 +97,7 @@
     closeChat();
     closePanel();
   });
+  document.querySelector("[data-hire]").addEventListener("click", function () { openSection("contact"); });
   panelClose.addEventListener("click", closePanel);
 
   // Picture zoom
@@ -417,8 +418,8 @@
     [/baby needs|baby store/i, "shop", 0.6],
     [/eden'?s? ?motions?/i, "shop", 0.6],
     [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "shop", 0.6],
-    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.056],
-    [/virtual assist|\bv\.?a\.?\b|customer (service|support)|admin work|data entry/i, "va", 0.25],
+    [/n8n|workflow|automat|\ba\.?i\.?\b/i, "n8n", 0.7],
+    [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.17],
     [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.23],
     [/result|project|portfolio|\bworks?\b/i, "ai", 0.93],
     [/contact|\bhire\b|e-?mail|upwork|online ?jobs|reach (him|floyd)/i, "contact", 0.75],
@@ -437,7 +438,7 @@
     var clean = q.replace(/[?.!,]/g, " ").replace(/\b(please|hey|hi|ok(ay)?|friday|now|thanks?|can you|could you)\b/gi, " ").replace(/\s+/g, " ").trim();
     if (/^(next|continue|keep going|go on|move on|go next|next (one|part|stop)|scroll( down)?)$/i.test(clean)) return { step: 1 };
     if (/^((go )?back|previous|go up|scroll up|last one)$/i.test(clean)) return { step: -1 };
-    if (/^(start over|restart|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "years", u: 0.03 };
+    if (/^(start over|restart|(go |take me )?(back )?to the (start|beginning))$/i.test(clean)) return { id: "n8n", u: 0 };
     if (/\b(home|the desk|main page|main screen)$/i.test(clean) && /\b(go|back|take|return|show)\b/i.test(clean)) return { desk: true };
     var p = findPlace(clean);
     if (!p) return null;
@@ -446,7 +447,7 @@
   }
   // The same places by the names Friday's server uses
   var TAGS = { amazon: ["ecommerce", 0.23], stores: ["shop", 0.6], vapelyf: ["shop", 0.6], baby: ["shop", 0.6], edens: ["shop", 0.6],
-               automation: ["ai", 0.056], projects: ["ai", 0.93], va: ["va", 0.25],
+               automation: ["n8n", 0.7], projects: ["ai", 0.93],
                years: ["years", 0.19], contact: ["contact", 0.75] };
   function tagOf(p) { for (var k in TAGS) if (p && TAGS[k][0] === p.id && Math.abs(TAGS[k][1] - p.u) < 0.001) return k; return p ? p.id : ""; }
   var onScreen = function () { return currentSection ? SECTION_NAMES[currentSection] : "the opening scene, Floyd's 3D desk"; };
@@ -606,13 +607,12 @@
      Each line plays once, when the visitor reaches its stop. The recordings are
      images/story-<name>.mp3. If one is missing, the server makes it. */
   var STORY = {
-    "start": "Welcome to Floyd's timeline. I'm Friday, and I'll be your guide. Floyd is an E-commerce and AI Automation Specialist from Bataan, Philippines. Keep scrolling, and let's go back to where it all began.",
+    "hi": "Hi, I'm Friday, Floyd's AI assistant. This is what he does. He takes messy, daily work, and turns it into one system. Keep scrolling, and watch it come together.",
     "y2022": "In 2022, he finds his focus. Amazon. He researches products for sellers in the US and UK, and checks the sales, the fees and the competition before anything makes the list.",
     "four": "And this is now. One timeline, four worlds. Amazon, AI automation, virtual assistant work, and Shopify stores. Pick one, or click me and tell me what you want to see.",
     "cc1": "This is the Amazon Command Center. Floyd built it for his daily Amazon work, so the stock checks, the sourcing runs and the alerts are all on one screen.",
     "cc2": "Here's how it works. He presses one button, and it opens every sold-out product at its shop, one page at a time. It reads the stock and the price, and lists only what's worth buying again.",
     "e2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
-    "a1": "This is how his sourcing system thinks. Every small cube you see is a product.",
     "a2": "Step one is Keepa. Price and sales history for Amazon products comes in on a schedule.",
     "a3": "Step two. His own script applies his rules, and drops everything that doesn't fit.",
     "a4": "Step three is n8n. Every hour, it looks for the same product in online shops, and compares the prices.",
@@ -620,22 +620,21 @@
     "a6": "And step five. An AI agent checks every step, and sends alerts to his phone through Telegram.",
     "av": "And this is the real thing, working. It searches for each product and reads the shops by itself.",
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
-    "n1": "Work like this usually starts messy. Loose steps, done by hand, every single day.",
-    "n2": "So Floyd puts it together in one n8n workflow. It runs every hour, and checks the prices by itself.",
+    "n2": "One n8n workflow. It runs every hour, and checks the prices by itself.",
     "s1": "And this is his Shopify work. Every store starts in pieces. Products, photos, menus, shipping and policies.",
     "s2": "Floyd puts it all together, into a full store built from scratch and ready to sell.",
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
   // name, place, from, to. These also play by themselves while scrolling.
-  var STOPS = [["start", "years", -1, 0.085], ["y2022", "years", 0.5, 0.78], ["four", "split", 0.3, 0.9],
+  var STOPS = [["hi", "n8n", -1, 0.42], ["n2", "n8n", 0.56, 0.93], ["av", "ai", 0.08, 0.265], ["y2022", "years", 0.5, 0.78], ["four", "split", 0.3, 0.9],
     ["cc1", "ecommerce", 0.154, 0.365], ["cc2", "ecommerce", 0.397, 0.6]];
   // On a tour the camera glides through these while the line plays
-  var STEPS = { start: ["years", 0.0, 0.05], y2022: ["years", 0.54, 0.72], four: ["split", 0.45, 0.76],
+  var STEPS = { hi: ["n8n", 0.0, 0.22], y2022: ["years", 0.54, 0.72], four: ["split", 0.45, 0.76],
     cc1: ["ecommerce", 0.218, 0.333], cc2: ["ecommerce", 0.422, 0.563], e2: ["ecommerce", 0.733, 0.828],
-    a1: ["ai", 0.04, 0.076], a2: ["ai", 0.136, 0.184], a3: ["ai", 0.252, 0.3], a4: ["ai", 0.368, 0.416], a5: ["ai", 0.484, 0.532], a6: ["ai", 0.6, 0.648], av: ["ai", 0.74, 0.815], a7: ["ai", 0.905, 0.955],
-    n1: ["va", 0.15, 0.36], n2: ["va", 0.5, 0.82], s1: ["shop", 0.16, 0.33], s2: ["shop", 0.42, 0.75], c1: ["contact", 0.55, 0.9] };
-  var TOURS = { years: "start y2022 four", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2", stores: "s1 s2", automation: "a1 a2 a3 a4 a5 a6 av a7", va: "n1 n2", lab: "s1 s2" };
-  TOURS.all = [TOURS.years, TOURS.ecommerce, TOURS.automation, TOURS.va, TOURS.lab, "c1"].join(" ");
+    av: ["ai", 0.11, 0.235], a2: ["ai", 0.337, 0.385], a3: ["ai", 0.452, 0.5], a4: ["ai", 0.567, 0.615], a5: ["ai", 0.681, 0.729], a6: ["ai", 0.796, 0.844], a7: ["ai", 0.905, 0.955],
+    n2: ["n8n", 0.3, 0.82], s1: ["shop", 0.16, 0.33], s2: ["shop", 0.42, 0.75], c1: ["contact", 0.55, 0.9] };
+  var TOURS = { years: "y2022 four", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2", stores: "s1 s2", automation: "n2 av a2 a3 a4 a5 a6 a7", va: "n2 av", lab: "s1 s2" };
+  TOURS.all = ["hi", TOURS.automation, TOURS.ecommerce, TOURS.stores, TOURS.years, "c1"].join(" ");
   TOURS.projects = TOURS.map = TOURS.automation;
   TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
   TOURS.product = TOURS.lab;
@@ -649,7 +648,14 @@
     };
     story.sound[name] = fetch("images/story-" + name + ".mp3").then(decode).catch(function () {
       if (!FRIDAY_URL) throw new Error("no server");
-      return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }).then(decode);
+      var ask = function () { return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }); };
+      if (!window.caches) return ask().then(decode);
+      var key = "story-line?" + encodeURIComponent(STORY[name]);
+      return caches.open("friday-story").then(function (box) {
+        return box.match(key).then(function (kept) {
+          return kept || ask().then(function (r) { if (r.ok) box.put(key, r.clone()).catch(function () { /* no room */ }); return r; });
+        });
+      }, ask).then(decode);
     });
     story.sound[name].catch(function () { /* stays quiet */ });
     return story.sound[name];
@@ -2580,7 +2586,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=16#in";
+    frameBox.src = "timeline/index.html?v=19#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
@@ -2832,7 +2838,7 @@
     frameBox.contentWindow.focus();
   });
   function buddyStart() {
-    if (story.on) ["start", "y2022"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
+    if (story.on) ["hi", "n2"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
     buddy.last = buddy.still = performance.now();
     if (!buddy.since) buddy.since = buddy.last;
     if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
