@@ -413,13 +413,10 @@
   // Friday as a guide: words -> a place on the timeline [stop, how far into it]. First match wins.
   var PLACES = [
     [/command cent|stock check|restock|out of stock|sold.?out/i, "ecommerce", 0.18],
-    [/product viewer|spin the product|headphone/i, "lab", 0.6],
-    [/automation map/i, "lab", 0.38],
-    [/\b3 ?-?d\b|\blab\b|galaxy|milky way/i, "lab", 0.15],
     [/vape ?lyf|vape ?life/i, "ecommerce", 0.74],
     [/baby needs|baby store/i, "ecommerce", 0.84],
     [/eden'?s? ?motions?/i, "ecommerce", 0.93],
-    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "ecommerce", 0.74],
+    [/shopify|\b(online )?stores?\b|web ?sites?\b|web ?design/i, "shop", 0.6],
     [/\ba2a\b|sourcing (system|bot|tool)|automat|\ba\.?i\.?\b|\bagents?\b|\bbots?\b|n8n|telegram|workflow|dashboard/i, "ai", 0.056],
     [/virtual assist|\bv\.?a\.?\b|customer (service|support)|admin work|data entry/i, "va", 0.25],
     [/amazon|arbitrage|wholesale|product research|sourcing|keepa|e-? ?commerce/i, "ecommerce", 0.18],
@@ -448,8 +445,8 @@
     return short || WANTS.test(clean) ? p : null;
   }
   // The same places by the names Friday's server uses
-  var TAGS = { amazon: ["ecommerce", 0.18], stores: ["ecommerce", 0.74], vapelyf: ["ecommerce", 0.74], baby: ["ecommerce", 0.84], edens: ["ecommerce", 0.93],
-               automation: ["ai", 0.056], projects: ["ai", 0.93], va: ["va", 0.25], lab: ["lab", 0.15], map: ["lab", 0.38], product: ["lab", 0.6],
+  var TAGS = { amazon: ["ecommerce", 0.18], stores: ["shop", 0.6], vapelyf: ["ecommerce", 0.74], baby: ["ecommerce", 0.84], edens: ["ecommerce", 0.93],
+               automation: ["ai", 0.056], projects: ["ai", 0.93], va: ["va", 0.25],
                years: ["years", 0.19], contact: ["contact", 0.75] };
   function tagOf(p) { for (var k in TAGS) if (p && TAGS[k][0] === p.id && Math.abs(TAGS[k][1] - p.u) < 0.001) return k; return p ? p.id : ""; }
   var onScreen = function () { return currentSection ? SECTION_NAMES[currentSection] : "the opening scene, Floyd's 3D desk"; };
@@ -613,7 +610,7 @@
     "y2016": "It's 2016. Floyd gets his first online job, teaching English as a second language. Just him, a computer, and students on the other side of the screen. He's worked online ever since.",
     "y2020": "Around 2020, he becomes a virtual assistant for real estate, making cold calls and collecting data. Then he moves into market research, talking to people all over the US.",
     "y2022": "In 2022, he finds his focus. Amazon. He researches products for sellers in the US and UK, and checks the sales, the fees and the competition before anything makes the list.",
-    "now": "And this is now. One timeline, four worlds. E-commerce, AI automation, virtual assistant work, and his 3D Lab. Pick one, or click me and tell me what you want to see.",
+    "four": "And this is now. One timeline, four worlds. E-commerce, AI automation, virtual assistant work, and Shopify stores. Pick one, or click me and tell me what you want to see.",
     "cc1": "This is the Amazon Command Center. Floyd built it for his daily Amazon work, so the stock checks, the sourcing runs and the alerts are all on one screen.",
     "cc2": "Here's how it works. He presses one button, and it opens every sold-out product at its shop, one page at a time. It reads the stock and the price, and lists only what's worth buying again.",
     "e2": "Nothing here is a guess. He reads the sales, the fees, the competition and the Buy Box history before a product goes on the list.",
@@ -630,25 +627,23 @@
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
     "n1": "Work like this usually starts messy. Loose steps, done by hand, every single day.",
     "n2": "So Floyd puts it together in one n8n workflow. It runs every hour, and checks the prices by itself.",
-    "l1": "And this is his 3D Lab. Every project has its own place in this galaxy.",
-    "l2": "The Automation Map shows his whole sourcing system as a 3D model.",
-    "l3": "The Product Viewer lets shoppers turn a product around, instead of looking at flat photos.",
-    "l4": "And the timeline you're flying through right now? That's one of his projects too.",
+    "s1": "And this is his Shopify work. Every store starts in pieces. Products, photos, menus, shipping and policies.",
+    "s2": "Floyd puts it all together, into a full store built from scratch and ready to sell.",
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
   // name, place, from, to. These also play by themselves while scrolling.
-  var STOPS = [["start", "years", -1, 0.085], ["y2016", "years", 0.1, 0.46], ["y2022", "years", 0.56, 0.79], ["now", "split", 0.3, 0.9],
+  var STOPS = [["start", "years", -1, 0.085], ["y2016", "years", 0.1, 0.46], ["y2022", "years", 0.56, 0.79], ["four", "split", 0.3, 0.9],
     ["cc1", "ecommerce", 0.12, 0.285], ["cc2", "ecommerce", 0.31, 0.47]];
   var NEXT = { y2016: "y2020" };      // same stop: this line follows by itself
   // On a tour the camera glides through these while the line plays
-  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.15, 0.27], y2020: ["years", 0.28, 0.4], y2022: ["years", 0.62, 0.74], now: ["split", 0.45, 0.76],
+  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.15, 0.27], y2020: ["years", 0.28, 0.4], y2022: ["years", 0.62, 0.74], four: ["split", 0.45, 0.76],
     cc1: ["ecommerce", 0.17, 0.26], cc2: ["ecommerce", 0.33, 0.44], e2: ["ecommerce", 0.573, 0.647], e3: ["ecommerce", 0.72, 0.76], e4: ["ecommerce", 0.82, 0.86], e5: ["ecommerce", 0.913, 0.947],
     a1: ["ai", 0.04, 0.076], a2: ["ai", 0.136, 0.184], a3: ["ai", 0.252, 0.3], a4: ["ai", 0.368, 0.416], a5: ["ai", 0.484, 0.532], a6: ["ai", 0.6, 0.648], av: ["ai", 0.74, 0.815], a7: ["ai", 0.905, 0.955],
-    n1: ["va", 0.15, 0.36], n2: ["va", 0.5, 0.82], l1: ["lab", 0.1, 0.21], l2: ["lab", 0.35, 0.44], l3: ["lab", 0.57, 0.67], l4: ["lab", 0.8, 0.9], c1: ["contact", 0.55, 0.9] };
-  var TOURS = { years: "start y2016 y2020 y2022 now", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2 e3 e4 e5", stores: "e3 e4 e5", automation: "a1 a2 a3 a4 a5 a6 av a7", va: "n1 n2", lab: "l1 l2 l3 l4" };
+    n1: ["va", 0.15, 0.36], n2: ["va", 0.5, 0.82], s1: ["shop", 0.16, 0.33], s2: ["shop", 0.42, 0.75], c1: ["contact", 0.55, 0.9] };
+  var TOURS = { years: "start y2016 y2020 y2022 four", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2 e3 e4 e5", stores: "s1 s2", automation: "a1 a2 a3 a4 a5 a6 av a7", va: "n1 n2", lab: "s1 s2" };
   TOURS.all = [TOURS.years, TOURS.ecommerce, TOURS.automation, TOURS.va, TOURS.lab, "c1"].join(" ");
   TOURS.projects = TOURS.map = TOURS.automation;
-  TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
+  TOURS.vapelyf = TOURS.baby = TOURS.edens = "e3 e4 e5";
   TOURS.product = TOURS.lab;
   var story = { on: true, said: {}, sound: {}, now: null, node: null, gain: null, since: 0, stop: null, blocked: false, run: 0 };
   try { story.on = localStorage.getItem("friday-story") !== "off"; } catch (err) { /* no storage */ }
@@ -2592,7 +2587,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=13#in";
+    frameBox.src = "timeline/index.html?v=14#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
@@ -2844,7 +2839,7 @@
     frameBox.contentWindow.focus();
   });
   function buddyStart() {
-    if (story.on) ["start", "y2016", "y2020", "y2022", "now"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
+    if (story.on) ["start", "y2016", "y2020", "y2022"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
     buddy.last = buddy.still = performance.now();
     if (!buddy.since) buddy.since = buddy.last;
     if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
