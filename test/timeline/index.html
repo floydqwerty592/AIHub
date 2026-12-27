@@ -36,6 +36,10 @@ h2{font-size:clamp(38px,4.9vw,82px);font-weight:600;line-height:1.02;letter-spac
 #marks button{position:absolute;left:0;top:0;min-height:44px;padding:0 20px;border-radius:999px;font-size:17px;font-weight:600;white-space:nowrap;background:rgba(14,8,44,.78);border:1px solid rgba(180,140,255,.75);transition:background .2s,border-color .2s}
 #marks.on button{pointer-events:auto}
 #marks button:hover{background:#7a42ea;border-color:#fff}
+#shoplink{position:fixed;z-index:5;left:0;top:0;display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;font-size:17px;font-weight:600;white-space:nowrap;background:rgba(14,8,44,.82);border:1px solid rgba(180,140,255,.75);opacity:0;visibility:hidden;transition:opacity .25s,background .2s,border-color .2s}
+#shoplink.on{opacity:1;visibility:visible}
+#shoplink:hover,#shoplink:focus-visible{background:#7a42ea;border-color:#fff}
+#shoplink.soon{background:rgba(14,8,44,.6);border-color:rgba(180,140,255,.35);color:#c3b9ea;pointer-events:none}
 #rail{position:fixed;z-index:5;right:26px;top:50%;transform:translateY(-50%)}
 #rail button{display:flex;align-items:center;justify-content:flex-end;gap:12px;width:100%;min-height:32px;font-size:15px;color:#a79bd6}
 #rail span{opacity:0;transform:translateX(8px);transition:opacity .25s,transform .25s;text-shadow:0 0 8px #06041a,0 0 3px #06041a}
@@ -71,6 +75,7 @@ h2{font-size:clamp(38px,4.9vw,82px);font-weight:600;line-height:1.02;letter-spac
  #text article>div{margin-top:18px;gap:9px} #text a,#text article button{min-height:46px;padding:0 20px;font-size:16px}
  #text article:first-child{bottom:max(84px,env(safe-area-inset-bottom))}
  #rail{right:4px;top:38%} #rail span{display:none} #rail button{min-height:26px;padding:0 8px} #rail i{width:7px;height:7px;border-radius:50%} #rail .on i{width:7px;height:20px;border-radius:5px}
+ #shoplink{min-height:40px;padding:0 16px;font-size:15px}
  #marks button{min-height:40px;padding:0 14px;font-size:15px}
  #hint{bottom:max(14px,env(safe-area-inset-bottom))}
 }
@@ -88,6 +93,6 @@ h2{font-size:clamp(38px,4.9vw,82px);font-weight:600;line-height:1.02;letter-spac
 <button type="button" id="hint"><i></i>Scroll</button>
 <div id="page"></div>
 <div id="load" role="status" aria-label="Loading"><b>Floyd<span>.</span></b><u><i></i></u></div>
-<script src="timeline.js?v=15"></script>
+<script src="timeline.js?v=16"></script>
 </body>
 </html>

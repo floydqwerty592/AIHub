@@ -2580,7 +2580,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=15#in";
+    frameBox.src = "timeline/index.html?v=16#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
