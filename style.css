@@ -553,13 +553,9 @@ a { color: inherit; }
   transition: background 0.2s;
 }
 .lab-btn:hover { background: rgba(63, 169, 255, 0.42); }
-.lab-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 4px 0; }
-.lab-colors { display: flex; gap: 12px; }
-.lab-colors button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(5, 8, 26, 0.9); box-shadow: 0 0 0 1.5px rgba(160, 175, 240, 0.5); }
-.lab-colors button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #5ef2ff; }
-.lab-colors [data-color="midnight"] { background: linear-gradient(135deg, #4a55a0, #181c3c); }
-.lab-colors [data-color="pearl"] { background: linear-gradient(135deg, #fff, #cfc8dc); }
-.lab-colors [data-color="violet"] { background: linear-gradient(135deg, #a66bff, #5a24b8); }
+.lab-shops li { position: relative; }
+.lab-steps.lab-shops button { padding-bottom: 50px; }
+.lab-shops .store-visit, .lab-shops .store-soon { position: absolute; left: 50px; bottom: 11px; font-size: 13px; font-style: normal; line-height: 1.3; }
 .lab-steps { list-style: none; counter-reset: s; margin: 16px 0 14px; }
 .lab-steps li { counter-increment: s; margin-bottom: 7px; }
 .lab-steps button {
@@ -592,7 +588,7 @@ a { color: inherit; }
 .lab-steps button[aria-pressed="true"]::before { color: #04122a; background: #5ef2ff; }
 .lab-steps b { display: block; font-size: 15.5px; }
 .lab-steps span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: #bcc6ec; }
-.lab-tabs button:focus-visible, .lab-btn:focus-visible, .lab-steps button:focus-visible, .lab-colors button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lab-tabs button:focus-visible, .lab-btn:focus-visible, .lab-steps button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px) {
   .holo[data-pos].lab { height: 51%; }
   .lab-tabs { margin-bottom: 14px; }

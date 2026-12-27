@@ -8,7 +8,7 @@
   <meta name="description" content="Floyd, E-commerce and AI Automation Specialist from Bataan, Philippines. Amazon product research, Shopify store builds, AI automation and virtual assistant work.">
   <meta name="theme-color" content="#05060f">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -60,7 +60,7 @@
     <div class="lab-pop-beam"></div>
     <div class="lab-pop-cards">
       <button type="button" data-lab="map"><img src="images/lab-map.jpg" alt="" width="320" height="220"><span>Automation Map</span></button>
-      <button type="button" data-lab="product"><img src="images/lab-product.jpg" alt="" width="320" height="220"><span>Product Viewer</span></button>
+      <button type="button" data-lab="stores"><img src="images/lab-stores.jpg" alt="" width="320" height="220"><span>Shopify Stores</span></button>
     </div>
   </div>
 
@@ -361,7 +361,7 @@
         <span class="tag">3D Lab</span>
         <div class="lab-tabs" role="group" aria-label="Pick a 3D sample">
           <button type="button" data-lab-tab="map" aria-pressed="true">Automation Map</button>
-          <button type="button" data-lab-tab="product" aria-pressed="false">Product Viewer</button>
+          <button type="button" data-lab-tab="stores" aria-pressed="false">Shopify Stores</button>
         </div>
 
         <div class="lab-view" data-lab-view="map">
@@ -379,24 +379,16 @@
           <p class="small-note">A simplified map, not live data. Drag to turn it, click a card for details, or scroll for the next project.</p>
         </div>
 
-        <div class="lab-view" data-lab-view="product" hidden>
-          <h2>A product you can spin</h2>
-          <p>Instead of flat photos, shoppers can turn the product, change its color and look inside.</p>
-          <div class="lab-row">
-            <div class="lab-colors" role="group" aria-label="Color">
-              <button type="button" data-color="midnight" aria-pressed="true" aria-label="Midnight" title="Midnight"></button>
-              <button type="button" data-color="pearl" aria-pressed="false" aria-label="Pearl" title="Pearl"></button>
-              <button type="button" data-color="violet" aria-pressed="false" aria-label="Violet" title="Violet"></button>
-            </div>
-            <button type="button" class="lab-btn" id="lab-apart" aria-pressed="false">Look inside</button>
-          </div>
-          <ol class="lab-steps" id="lab-spots">
-            <li><button type="button"><b>Ear cushions</b><span>Soft foam rings that sit around the ear, not on it.</span></button></li>
-            <li><button type="button"><b>Headband</b><span>Padded underneath, with metal sliders for the fit.</span></button></li>
-            <li><button type="button"><b>Metal plate</b><span>The outside plate. On a real store this could be a touch control.</span></button></li>
-            <li><button type="button"><b>Buttons and light</b><span>Three buttons and a status light under the right cup.</span></button></li>
+        <div class="lab-view" data-lab-view="stores" hidden>
+          <h2>Stores I worked on</h2>
+          <p>Real Shopify homepages. Pick one and it turns to the front.</p>
+          <ol class="lab-steps lab-shops" id="lab-spots">
+            <li><button type="button"><b>VapeLyf</b><span>Built from scratch: products, collections, design, policies and shipping.</span></button><a class="store-visit" href="https://vapelyf.co.uk" target="_blank" rel="noopener">Visit store &#8599;</a></li>
+            <li><button type="button"><b>Baby Needs Covered</b><span>Built from scratch: 146 products in 9 categories.</span></button><a class="store-visit" href="https://babyneedscovered.co.uk" target="_blank" rel="noopener">Visit store &#8599;</a></li>
+            <li><button type="button"><b>Edens Motions</b><span>Built from scratch: RC cars, model kits and hobby supplies.</span></button><em class="store-soon">Live link coming soon</em></li>
+            <li><button type="button"><b>Chic Beauty Depot</b><span>A client store I supported: product uploads, image editing, stock checks and customer emails.</span></button><a class="store-visit" href="https://chicbeautydepot.com" target="_blank" rel="noopener">Visit store &#8599;</a></li>
           </ol>
-          <p class="small-note">A made-up product, built fully in code. Drag to turn it, or scroll for the next project.</p>
+          <p class="small-note">Drag to turn them, or scroll for the next project.</p>
         </div>
       </article>
 
@@ -515,7 +507,7 @@
 
   <!-- 3D: Three JS (plain script, works by double-clicking the file) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
-  <script src="lab.js?v=10"></script>
-  <script src="script.js?v=21"></script>
+  <script src="lab.js?v=22"></script>
+  <script src="script.js?v=22"></script>
 </body>
 </html>

@@ -389,7 +389,7 @@
     { k: /\bai\b|automat|agent|claude|chatgpt|workflow|bot|dashboard/i, w: 3, s: "ai",
       a: "Floyd builds automations that run on their own: sourcing bots, scheduled AI agents, dashboards and spreadsheet automations. He uses Claude and ChatGPT every day, and he checks the output before it goes live." },
     { k: /\b3-?d\b|\blab\b|galaxy|viewer|n8n|telegram|automation map/i, w: 5, s: "lab",
-      a: "That's in the 3D Lab. There's a map of how Floyd's sourcing system runs, from Keepa to a Telegram alert, and a product you can turn, recolor and take apart." },
+      a: "That's in the 3D Lab. There's a map of how Floyd's sourcing system runs, from Keepa to a Telegram alert, and the Shopify stores he worked on, turning on a ring." },
     { k: /command cent|stock check|restock|out of stock/i, w: 6, s: "ecommerce",
       a: "The Amazon Command Center is an app Floyd built for his daily work. One button opens every sold-out product at its shop, reads the stock and the price, and lists only what's worth buying again." },
     { k: /project|portfolio|built|build|sample|show me|see (his|your) work|proof|result/i, w: 2, s: "projects",
@@ -2446,9 +2446,7 @@
   var labTabs = document.querySelectorAll("[data-lab-tab]");
   var labNodes = document.querySelectorAll("#lab-nodes button");
   var labSpots = document.querySelectorAll("#lab-spots button");
-  var labColors = document.querySelectorAll("[data-color]");
   var labTour = document.getElementById("lab-tour");
-  var labApart = document.getElementById("lab-apart");
 
   // All 3D projects, in the order you scroll through them
   var labList = Array.prototype.map.call(labTabs, function (b) { return b.dataset.labTab; });
@@ -2468,7 +2466,6 @@
     var at = labList.indexOf(name);
     labNav.querySelector("b").textContent = labTabs[at].textContent;
     labNav.querySelector("span").textContent = (at + 1) + " of " + labList.length;
-    lab.apart(false);
     press(labTabs, function (b) { return b.dataset.labTab === name; });
     document.querySelectorAll("[data-lab-view]").forEach(function (v) { v.hidden = v.dataset.labView !== name; });
     press(labNodes, function () { return false; });
@@ -2479,10 +2476,6 @@
       if (s.tour) { labTour.textContent = s.tour === "start" ? "Stop" : "Follow one product"; return; }
       var list = s.which === "map" ? labNodes : labSpots;
       press(list, function (b) { return b === list[s.index]; });
-      if (s.which === "product") {
-        labApart.setAttribute("aria-pressed", String(s.apart));
-        labApart.textContent = s.apart ? "Put it back" : "Look inside";
-      }
       // bring the picked step into view inside the panel
       var b = list[s.index];
       if (b) {
@@ -2508,15 +2501,6 @@
       });
     });
     labTour.addEventListener("click", function () { if (lab.touring()) { lab.stopTour(); lab.select(-1); } else lab.startTour(); });
-    labApart.addEventListener("click", function () {
-      lab.apart(labApart.getAttribute("aria-pressed") !== "true");
-    });
-    labColors.forEach(function (b) {
-      b.addEventListener("click", function () {
-        lab.color(b.dataset.color);
-        press(labColors, function (x) { return x === b; });
-      });
-    });
     labPop.querySelectorAll("[data-lab]").forEach(function (b) {
       b.addEventListener("click", function () { labWanted = b.dataset.lab; openSection("lab"); });
     });

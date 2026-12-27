@@ -1,7 +1,7 @@
 /* =========================================================
    3D Lab
    - a small spinning galaxy on the home screen
-   - inside it: the automation map and the product viewer
+   - inside it: the automation map and the Shopify stores
    script.js creates it and tells it when the section is open.
    The words for each step are in index.html (section "lab").
    ========================================================= */
@@ -93,7 +93,7 @@ window.createLab = function (ctx) {
   stage.visible = false;
   scene.add(stage);
 
-  var map = null, product = null, which = "map";
+  var map = null, stores = null, which = "map";
   var open = 0, isOpen = false, rot = { x: 0, y: 0, gx: 0, gy: 0 }, idle = 0, zoom = 1, isPhone = false;
   var onSelect = function () {};
 
@@ -336,176 +336,70 @@ window.createLab = function (ctx) {
   }
 
   /* =========================================================
-     Product viewer (a made-up pair of headphones)
+     Shopify stores: four real homepages on a ring. The ring rests
+     on one store, then turns to the next one.
      ========================================================= */
-  var COLORS = {
-    midnight: { shell: 0x20254a, pad: 0x11132a, metal: 0x9fb4ff },
-    pearl:    { shell: 0xe9e6f2, pad: 0xb9b2c9, metal: 0xd9b98a },
-    violet:   { shell: 0x7038d8, pad: 0x2a1758, metal: 0xc9a9ff }
-  };
+  // Same order as the list in index.html
+  var STORES = [
+    { name: "VapeLyf", pic: "shop-2.jpg" },
+    { name: "Baby Needs Covered", pic: "shop-3.jpg" },
+    { name: "Edens Motions", pic: "shop-4.jpg" },
+    { name: "Chic Beauty Depot", pic: "shop-1.jpg" }
+  ];
+  var QUARTER = Math.PI / 2, REST = 4.5;
+  function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
-  function studioLight() {
-    // A small set of glowing panels, used only for the reflections on the product
-    var s = new THREE.Scene();
-    s.background = new THREE.Color(0x0b0e24);
-    function panel(color, power, x, y, z, w, h) {
-      var p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
-      p.position.set(x, y, z); p.lookAt(0, 0, 0); s.add(p);
-    }
-    panel(0xffffff, 9, 0, 6, 1.5, 6, 2.4);
-    panel(0xdfe8ff, 5, 1, 1.5, 7, 3, 4);
-    panel(BLUE, 8, -6, 1, 1, 2, 6);
-    panel(PURPLE, 8, 6, 1, 0, 2, 6);
-    panel(0xffffff, 3, 0, 1, -7, 8, 1);
-    var gen = new THREE.PMREMGenerator(renderer);
-    var tex = gen.fromScene(s, 0.03).texture;
-    gen.dispose();
-    return tex;
+  function nameTexture(text) {
+    var c = document.createElement("canvas"); c.width = 640; c.height = 90;
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "#a259ff"; g.shadowBlur = 16;
+    g.font = '700 50px "Segoe UI", system-ui, sans-serif';
+    g.fillText(text, 320, 47, 610);
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
   }
 
-  function buildProduct() {
-    var root = new THREE.Group(), body = new THREE.Group(), p = { root: root, body: body, hits: [], spots: [], moves: [], sel: -1, apart: 0, goalApart: 0 };
-    root.add(body);
-    body.position.y = 0.02;
-    var env = studioLight();
-    function mat(o) { var m = new THREE.MeshPhysicalMaterial(o); m.envMap = env; m.envMapIntensity = o.envMapIntensity || 1; return m; }
-    var shell = p.shell = mat({ metalness: 0.25, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 });
-    var pad = p.pad = mat({ metalness: 0, roughness: 0.75, envMapIntensity: 0.7, sheen: 0.6, sheenRoughness: 0.5 });
-    var metal = p.metal = mat({ metalness: 1, roughness: 0.2 });
-    var dark = mat({ color: 0x0a0b16, metalness: 0.3, roughness: 0.55 });
-    var gold = mat({ color: 0xd9a45a, metalness: 1, roughness: 0.28 });
-    var board = mat({ color: 0x14614f, metalness: 0.3, roughness: 0.5 });
-    var D = isSmall ? 0.6 : 1;
-    function seg(n) { return Math.round(n * D); }
-    function add(parent, geo, m, x, y, z) { var o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); parent.add(o); return o; }
-    // "moves": where each part goes when the product is taken apart
-    function part(obj, dx, dy) { p.moves.push({ obj: obj, from: obj.position.clone(), by: V(dx, dy || 0, 0) }); return obj; }
-
-    // Headband
-    var bandG = new THREE.Group(); bandG.position.y = 0.25; body.add(bandG);
-    var a0 = 0.32, arc = Math.PI - a0 * 2;
-    var band = add(bandG, new THREE.TorusGeometry(0.86, 0.045, seg(20), seg(110), arc), shell); band.rotation.z = a0; band.scale.z = 2.7;
-    var a1 = 0.55;
-    var soft = add(bandG, new THREE.TorusGeometry(0.795, 0.05, seg(18), seg(90), Math.PI - a1 * 2), pad); soft.rotation.z = a1; soft.scale.z = 2.0;
-    [0, 1].forEach(function (e) {      // rounded band ends
-      var an = e ? Math.PI - a0 : a0;
-      var cap = add(bandG, new THREE.SphereGeometry(0.047, seg(18), seg(12)), shell, Math.cos(an) * 0.86, Math.sin(an) * 0.86, 0); cap.scale.z = 2.6;
+  function buildStores() {
+    var root = new THREE.Group(), p = { root: root, hits: [], cards: [], sel: -1 };
+    var W = 2.1, H = W * 602 / 1280, loader = new THREE.TextureLoader();
+    STORES.forEach(function (st, i) {
+      var g = new THREE.Group(); root.add(g);
+      var tex = loader.load("images/" + st.pic);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      var page = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+      page.position.z = 0.032; page.userData.pick = i; g.add(page);
+      var box = new THREE.BoxGeometry(W + 0.07, H + 0.07, 0.06);
+      g.add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0x0b0e2a })));
+      var rim = glowEdges(box, i % 2 ? CYAN : PURPLE, 0.9); g.add(rim);
+      var tag = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.239), new THREE.MeshBasicMaterial({ map: nameTexture(st.name), transparent: true, depthWrite: false }));
+      tag.position.set(0, -H / 2 - 0.2, 0.05); g.add(tag);
+      p.hits.push(page);
+      p.cards.push({ g: g, page: page, rim: rim, tag: tag });
     });
-    [a1, Math.PI - a1].forEach(function (an) {
-      var e2 = add(bandG, new THREE.SphereGeometry(0.05, seg(18), seg(12)), pad, Math.cos(an) * 0.795, Math.sin(an) * 0.795, 0); e2.scale.z = 2.0;
+    var stand = new THREE.Group(); stand.position.y = -0.62; root.add(stand);
+    [[1.4, 0.011, CYAN], [1.12, 0.008, PURPLE], [0.72, 0.008, CYAN]].forEach(function (r) {
+      var o = new THREE.Mesh(new THREE.TorusGeometry(r[0], r[1], 6, 90), new THREE.MeshBasicMaterial({ color: r[2] })); o.rotation.x = QUARTER; stand.add(o);
     });
-    part(bandG, 0, 0.3);
-
-    [-1, 1].forEach(function (s) {
-      var side = new THREE.Group(); side.position.set(s * 0.875, -0.2, 0); side.rotation.z = s * -0.07; body.add(side);
-      // slider + yoke
-      var arm = new THREE.Group(); side.add(arm);
-      // the slider runs from the yoke into the end of the headband
-      var top = V(s * Math.cos(a0) * 0.86, 0.25 + Math.sin(a0) * 0.86 + 0.05, 0).sub(side.position).applyAxisAngle(V(0, 0, 1), -side.rotation.z);
-      var foot = V(0, 0.44, 0), along = top.clone().sub(foot);
-      var rod = add(arm, new THREE.CylinderGeometry(0.024, 0.024, along.length(), seg(16)), metal); rod.scale.z = 1.8;
-      rod.position.copy(foot).addScaledVector(along, 0.5); rod.quaternion.setFromUnitVectors(V(0, 1, 0), along.normalize());
-      add(arm, new THREE.SphereGeometry(0.045, seg(18), seg(12)), metal, 0, 0.44, 0);
-      var yoke = add(arm, new THREE.TorusGeometry(0.44, 0.026, seg(14), seg(60), Math.PI), metal); yoke.rotation.y = Math.PI / 2; yoke.scale.set(1, 1, 1);
-      add(arm, new THREE.SphereGeometry(0.036, seg(14), seg(10)), metal, 0, 0, 0.44);
-      add(arm, new THREE.SphereGeometry(0.036, seg(14), seg(10)), metal, 0, 0, -0.44);
-      part(arm, 0, 0.14);
-      // cup shell, axis along x
-      var prof = [[0, 0.2], [0.16, 0.197], [0.25, 0.183], [0.32, 0.15], [0.365, 0.095], [0.385, 0.03], [0.385, -0.02], [0.37, -0.05], [0.3, -0.055]]
-        .map(function (q) { return new THREE.Vector2(q[0], q[1]); });
-      var smooth = new THREE.SplineCurve(prof).getPoints(seg(40));
-      var cupG = new THREE.Group(); side.add(cupG);
-      var lathe = new THREE.LatheGeometry(smooth.reverse(), seg(72));
-      var cup = add(cupG, lathe, shell); cup.rotation.z = -s * Math.PI / 2; cup.scale.set(1.1, 1, 1);
-      var trim = add(cupG, new THREE.TorusGeometry(0.374, 0.011, seg(10), seg(80)), metal, s * -0.035, 0, 0); trim.rotation.y = Math.PI / 2; trim.scale.y = 1.1;
-      if (s > 0) {
-        for (var b = -1; b <= 1; b++) {            // buttons, port and light under the right cup
-          var btn = add(cupG, new THREE.CapsuleGeometry(0.02, 0.05, 4, seg(12)), metal, 0.02, -0.408 + Math.abs(b) * 0.018, b * 0.115); btn.rotation.x = Math.PI / 2 - b * 0.24;
-        }
-        var led = add(cupG, new THREE.SphereGeometry(0.013, 10, 8), new THREE.MeshBasicMaterial({ color: GREEN }), 0.09, -0.395, 0.03);
-        led.add(makeGlow(GREEN, 0.16, 0.8));
-      }
-      part(cupG, s * 0.3);
-      // round plate on the outside
-      var plate = new THREE.Group(); plate.position.x = s * 0.19; side.add(plate);
-      var disc = add(plate, new THREE.CylinderGeometry(0.17, 0.18, 0.025, seg(64)), metal, s * 0.008, 0, 0); disc.rotation.z = Math.PI / 2; disc.scale.x = 1;
-      var inner = add(plate, new THREE.CylinderGeometry(0.135, 0.135, 0.03, seg(64)), shell, s * 0.01, 0, 0); inner.rotation.z = Math.PI / 2;
-      part(plate, s * 0.55);
-      // speaker driver and board, hidden until it opens
-      var driver = new THREE.Group(); side.add(driver);
-      var mag = add(driver, new THREE.CylinderGeometry(0.21, 0.21, 0.05, seg(48)), gold, s * -0.02, 0, 0); mag.rotation.z = Math.PI / 2;
-      var cone = add(driver, new THREE.CylinderGeometry(0.17, 0.09, 0.045, seg(48), 1, true), dark, s * -0.05, 0, 0); cone.rotation.z = s * -Math.PI / 2; cone.material.side = THREE.DoubleSide;
-      var pcb = add(driver, new THREE.CylinderGeometry(0.15, 0.15, 0.014, seg(40)), board, s * 0.06, 0, 0); pcb.rotation.z = Math.PI / 2;
-      add(driver, new THREE.BoxGeometry(0.03, 0.09, 0.12), dark, s * 0.08, 0.02, 0.02);
-      part(driver, s * -0.02);
-      // ear cushion
-      var cush = new THREE.Group(); cush.position.x = s * -0.1; side.add(cush);
-      var ring = add(cush, new THREE.TorusGeometry(0.265, 0.1, seg(24), seg(72)), pad); ring.rotation.y = Math.PI / 2; ring.scale.set(1, 1.12, 0.95);
-      var mesh = add(cush, new THREE.CylinderGeometry(0.2, 0.2, 0.01, seg(40)), dark, s * 0.03, 0, 0); mesh.rotation.z = Math.PI / 2;
-      part(cush, s * -0.32);
-    });
-
-    // Numbered dots
-    var SPOTS = [
-      { at: V(-0.62, -0.2, 0.3), look: V(0.35, 0, 1), yaw: 0.65, pitch: 0 },
-      { at: V(0, 1.17, 0.1), look: V(0, 0.6, 1), yaw: 0.1, pitch: 0.35 },
-      { at: V(1.12, -0.18, 0.12), look: V(1, 0, 0.5), yaw: -0.95, pitch: 0 },
-      { at: V(0.93, -0.66, 0.08), look: V(0.3, -1, 0.6), yaw: -0.5, pitch: -1 }
-    ];
-    SPOTS.forEach(function (sp, i) {
-      var c = document.createElement("canvas"); c.width = c.height = 128;
-      var g = c.getContext("2d");
-      g.fillStyle = "rgba(6,12,36,0.85)"; g.beginPath(); g.arc(64, 64, 42, 0, 7); g.fill();
-      g.lineWidth = 7; g.strokeStyle = "#5ef2ff"; g.stroke();
-      g.lineWidth = 3; g.strokeStyle = "rgba(94,242,255,0.45)"; g.beginPath(); g.arc(64, 64, 57, 0, 7); g.stroke();
-      g.fillStyle = "#fff"; g.font = '700 50px "Segoe UI", system-ui, sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), 64, 67);
-      var tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
-      var dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false }));
-      dot.position.copy(sp.at); dot.renderOrder = 10; body.add(dot);
-      var h = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
-      h.position.copy(sp.at); h.userData.pick = i; body.add(h);
-      p.hits.push(h);
-      p.spots.push({ dot: dot, hit: h, at: sp.at.clone(), look: sp.look.clone().normalize(), yaw: sp.yaw, pitch: sp.pitch, on: 0 });
-    });
-
-    // Light stand under it
-    var stand = new THREE.Group(); stand.position.y = -1.02; root.add(stand);
-    [[0.95, 0.012, CYAN], [0.72, 0.008, PURPLE], [0.45, 0.008, CYAN]].forEach(function (r) {
-      var o = new THREE.Mesh(new THREE.TorusGeometry(r[0], r[1], 6, 72), new THREE.MeshBasicMaterial({ color: r[2] })); o.rotation.x = Math.PI / 2; stand.add(o);
-    });
-    var cone2 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.5, 0.75, 48, 1, true), new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.055,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    cone2.position.y = 0.38; stand.add(cone2);
-    var under = makeGlow(0x5a7cff, 2.6, 0.35); under.scale.y = 0.9; stand.add(under);
+    var under = makeGlow(0x5a7cff, 3.2, 0.35); under.scale.y = 0.9; stand.add(under);
     p.stand = stand;
-    p.color = "midnight";
-    paint(p, "midnight", 1);
     return p;
   }
 
-  function paint(p, name, k) {
-    var c = COLORS[name];
-    p.color = name;
-    p.shell.color.lerp(new THREE.Color(c.shell), k); p.pad.color.lerp(new THREE.Color(c.pad), k); p.metal.color.lerp(new THREE.Color(c.metal), k);
-  }
-
-  var wn = V(0, 0, 0), wp = V(0, 0, 0);
-  function updateProduct(p, dt, t) {
-    paint(p, p.color, Math.min(1, dt * 6));
-    p.apart = lerp(p.apart, p.goalApart, Math.min(1, dt * 4));
-    p.moves.forEach(function (m) { m.obj.position.copy(m.from).addScaledVector(m.by, p.apart); });
-    p.body.position.y = 0.02 - p.apart * 0.1 + Math.sin(t * 1.1) * 0.025;
-    p.stand.children[1].scale.setScalar(1 + Math.sin(t * 1.6) * 0.06);
-    p.spots.forEach(function (s, i) {
-      s.on = lerp(s.on, p.sel === i ? 1 : 0, Math.min(1, dt * 7));
-      wn.copy(s.look).transformDirection(p.body.matrixWorld);
-      p.body.localToWorld(wp.copy(s.at));
-      var facing = wn.dot(ctx.camera.position.clone().sub(wp).normalize());
-      var seen = clamp01((facing + 0.15) * 3) * (1 - clamp01(p.apart * 2));
-      s.dot.material.opacity = Math.max(seen, s.on * 0.5 * (1 - p.apart));
-      s.hit.userData.off = s.dot.material.opacity < 0.3;
-      s.dot.scale.setScalar((isPhone ? 0.3 : 0.2) * (1 + s.on * 0.35 + Math.sin(t * 3 + i) * 0.05));
+  function updateStores(p, dt, t) {
+    var R = isPhone ? 1.05 : 1.45;
+    p.cards.forEach(function (c, i) {
+      var a = i * QUARTER + rot.y, front = Math.max(0, Math.cos(a));
+      c.g.position.set(Math.sin(a) * R, 0.34 + Math.sin(t * 0.9 + i) * 0.02, Math.cos(a) * R - R * 0.6);
+      c.g.rotation.y = wrap(a) * 0.5;
+      var near = 0.3 + 0.7 * front * front;
+      c.page.material.color.setScalar(near * 0.92);
+      c.rim.material.opacity = 0.35 + 0.65 * front;
+      c.tag.material.opacity = clamp01((front - 0.75) * 5);
+      c.page.userData.off = front < 0.05 && Math.cos(a) < -0.5;     // the one at the back can't be clicked
     });
+    p.stand.children[1].scale.setScalar(1 + Math.sin(t * 1.6) * 0.04);
   }
 
   /* =========================================================
@@ -513,10 +407,10 @@ window.createLab = function (ctx) {
      ========================================================= */
   function ensure() {
     if (!map) { map = buildMap(); stage.add(map.root); }
-    if (!product) { product = buildProduct(); product.root.visible = false; stage.add(product.root); }
+    if (!stores) { stores = buildStores(); stores.root.visible = false; stage.add(stores.root); }
   }
   function home() {
-    rot.gy = which === "map" ? 0 : -0.5; rot.gx = 0; zoom = 1; idle = 0;
+    rot.gy = 0; rot.gx = 0; zoom = 1; idle = 0;
   }
   // Changing project: the old model flies off, the galaxy spins, the new one comes in
   var ghost = null, enter = 1, enterDir = 1, spun = 0;
@@ -525,17 +419,17 @@ window.createLab = function (ctx) {
     ghost.obj.visible = false; ghost.obj.position.y = 0; ghost.obj.scale.setScalar(1);
     ghost = null;
   }
-  function rootOf(name) { return name === "map" ? map.root : product.root; }
+  function rootOf(name) { return name === "map" ? map.root : stores.root; }
   function show(name, dir) {
     ensure();
     endGhost();
     if (dir && name !== which) { ghost = { obj: rootOf(which), k: 1, dir: dir }; enter = 0; enterDir = dir; }
     which = name;
-    map.root.visible = product.root.visible = false;
+    map.root.visible = stores.root.visible = false;
     rootOf(name).visible = true;
     if (ghost) ghost.obj.visible = true;
     stopTour();
-    map.sel = product.sel = -1;
+    map.sel = stores.sel = -1;
     home();
     rot.y = rot.gy - 0.9; rot.x = 0;
   }
@@ -544,10 +438,10 @@ window.createLab = function (ctx) {
       if (!fromTour) stopTour();
       map.sel = i;
     } else {
-      product.sel = i;
-      if (i >= 0) { product.goalApart = 0; rot.gy = product.spots[i].yaw; rot.gx = product.spots[i].pitch; idle = -6; }
+      stores.sel = i;
+      if (i >= 0) { rot.gy += wrap(-i * QUARTER - rot.gy); rot.gx = 0; idle = -6; }     // the short way round
     }
-    onSelect({ which: which, index: i, apart: product.goalApart > 0.5 });
+    onSelect({ which: which, index: i });
   }
   function stopTour() { if (map && map.tour) { map.tour = null; onSelect({ tour: "end" }); } }
 
@@ -557,9 +451,9 @@ window.createLab = function (ctx) {
     prepare: function () {
       if (map) return;
       ensure();
-      stage.visible = product.root.visible = true;        // compile now, so opening it later is smooth
+      stage.visible = stores.root.visible = true;        // compile now, so opening it later is smooth
       renderer.compile(scene, ctx.camera);
-      stage.visible = false; product.root.visible = false;
+      stage.visible = false; stores.root.visible = false;
     },
     setPhone: function (v) { if (v !== isPhone) { isPhone = v; if (map) placeMap(map); } },
     setScale: function (v) { gMat.uniforms.uScale.value = v; },
@@ -569,18 +463,16 @@ window.createLab = function (ctx) {
     startTour: function () { show("map"); map.tour = { at: 0, moving: false, time: 0 }; select(0, true); onSelect({ tour: "start" }); },
     stopTour: stopTour,
     touring: function () { return !!(map && map.tour); },
-    color: function (n) { if (product) product.color = n; },
-    apart: function (v) { if (!product) return; product.goalApart = v ? 1 : 0; if (v) { product.sel = -1; rot.gy = -0.55; rot.gx = 0.12; idle = -4; } onSelect({ which: "product", index: product.sel, apart: v }); },
     turn: function (dx, dy) { rot.gy += dx; rot.y += dx; rot.gx = Math.max(-0.7, Math.min(0.8, rot.gx + dy)); idle = -3; },
     zoomBy: function (f) { zoom = Math.max(0.55, Math.min(1.5, zoom * f)); idle = Math.min(idle, -2); },
     // How far the camera should be so the model fits the free part of the screen
     distance: function (fovDeg, H, freeW, freeH) {
       var k = H / (2 * Math.tan(fovDeg * Math.PI / 360));
-      var need = which === "map" ? (isPhone ? [3.5, 3.4] : [4.9, 3.5]) : [2.75 + (product && product.goalApart ? 0.8 : 0), 2.75];
+      var need = which === "map" ? (isPhone ? [3.5, 3.4] : [4.9, 3.5]) : (isPhone ? [2.5, 2.5] : [4.1, 2.9]);
       return Math.max(need[0] * k / freeW, need[1] * k / freeH) * zoom;
     },
     pick: function (raycaster) {
-      var list = which === "map" ? map.hits : product.hits;
+      var list = which === "map" ? map.hits : stores.hits;
       var h = raycaster.intersectObjects(list, false).filter(function (x) { return !x.object.userData.off; });
       return h.length && enter > 0.6 ? h[0].object.userData.pick : -1;
     },
@@ -611,13 +503,16 @@ window.createLab = function (ctx) {
       now.scale.setScalar(0.25 + 0.75 * en);
       stage.scale.setScalar(Math.max(0.001, clamp01((open - 0.25) / 0.7)));
       idle += dt;
-      if (idle > 0) rot.gy += dt * ctx.motion * (which === "map" ? Math.cos(t * 0.4) * 0.09 : 0.28);   // the map sways, the product turns
-      if (which === "product" && idle > 0) rot.gx = lerp(rot.gx, 0, Math.min(1, dt));
+      if (which === "map") { if (idle > 0) rot.gy += dt * ctx.motion * Math.cos(t * 0.4) * 0.09; }      // the map sways
+      else if (idle > 0) {                          // the stores rest facing you, then turn to the next one
+        if (idle > REST && ctx.motion) { idle = 0.001; rot.gy -= QUARTER; if (stores.sel >= 0) select(-1); }
+        rot.gy = lerp(rot.gy, Math.round(rot.gy / QUARTER) * QUARTER, Math.min(1, dt * 5));
+        rot.gx = lerp(rot.gx, 0, Math.min(1, dt * 2));
+      }
       rot.y = lerp(rot.y, rot.gy, Math.min(1, dt * 4)); rot.x = lerp(rot.x, rot.gx, Math.min(1, dt * 5));
-      var m = which === "map" ? map.root : product.root;
-      m.rotation.set(which === "map" ? rot.x * 0.6 : 0, rot.y, 0);
-      if (which === "product") { product.root.rotation.set(0, 0, 0); product.body.rotation.set(rot.x, rot.y, 0, "XYZ"); }
-      if (which === "map") updateMap(map, dt, t); else updateProduct(product, dt, t);
+      var m = which === "map" ? map.root : stores.root;
+      m.rotation.set(rot.x * 0.6, which === "map" ? rot.y : 0, 0);
+      if (which === "map") updateMap(map, dt, t); else updateStores(stores, dt, t);
     }
   };
 };
