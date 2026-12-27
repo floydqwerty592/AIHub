@@ -98,6 +98,13 @@
     closePanel();
   });
   document.querySelector("[data-hire]").addEventListener("click", function () { openSection("contact"); });
+  // One press: Friday takes the visitor through the whole portfolio, first to last
+  document.querySelector("[data-tour]").addEventListener("click", function () {
+    stopTalk();
+    getAudioCtx().resume();
+    if (!story.on) storyButton.click();           // the tour needs his voice
+    if (!tourStart("all")) openSection("projects");
+  });
   panelClose.addEventListener("click", closePanel);
 
   // Picture zoom
@@ -622,7 +629,7 @@
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
     "n2": "Every hour, it looks for the same product in online shops, and compares the prices.",
     "s1": "He also builds Shopify stores from scratch.",
-    "s2": "This is Baby Needs Covered, with 146 products in 9 categories.",
+    "s2": "Floyd sorts it out every day, so you can focus on growing your business.",
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
   // name, place, from, to. These also play by themselves while scrolling.
@@ -646,7 +653,7 @@
       if (!r.ok) throw new Error("no sound");
       return r.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(d, ok, no); }); });
     };
-    story.sound[name] = fetch("images/story-" + name + ".mp3?v=20").then(decode).catch(function () {
+    story.sound[name] = fetch("images/story-" + name + ".mp3?v=21").then(decode).catch(function () {
       if (!FRIDAY_URL) throw new Error("no server");
       var ask = function () { return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }); };
       if (!window.caches) return ask().then(decode);
