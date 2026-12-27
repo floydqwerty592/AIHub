@@ -426,7 +426,8 @@
     [/result|project|portfolio|\bworks?\b/i, "ai", 0.93],
     [/contact|\bhire\b|e-?mail|upwork|online ?jobs|reach (him|floyd)/i, "contact", 0.75],
     [/20(16|17|18|19)|teach|esl/i, "years", 0.19],
-    [/202[01]|real estate|cold call/i, "years", 0.44],
+    [/202[01]|real estate|cold call/i, "years", 0.3],
+    [/2022/, "years", 0.68],
     [/about (him|floyd)|history|experience|background|journey|story|timeline|career|2022/i, "years", 0.19]
   ];
   var WANTS = /\b(show|see|seeing|view|watch|look(ing)? at|take (me|us)|bring (me|us)|go (back )?to|go(ing)? (over )?there|open|jump|where (is|are|can)|visit|check( out)?|(know|hear|learn|tell me) (a bit |a little )?more|more (about|on|of)|walk (me|us)|guide (me|us)|navigate|move to|scroll to|explore|(i)?pakita|patingin|tingnan|makita|dalhin|punta|pumunta)\b/i;
@@ -627,8 +628,8 @@
     "a6": "And step five. An AI agent checks every step, and sends alerts to his phone through Telegram.",
     "av": "And this is the real thing, working. It searches for each product and reads the shops by itself.",
     "a7": "The result? Over 43,000 deals reviewed in one scan, more than 13,900 products checked, and over 330 suppliers covered.",
-    "v1": "This is virtual assistant work. Orders, refunds, listings, customer messages, spreadsheets. It can get messy.",
-    "v2": "Floyd sorts it out every day, so you can focus on growing your business.",
+    "n1": "Work like this usually starts messy. Loose steps, done by hand, every single day.",
+    "n2": "So Floyd puts it together in one n8n workflow. It runs every hour, and checks the prices by itself.",
     "l1": "And this is his 3D Lab. Every project has its own place in this galaxy.",
     "l2": "The Automation Map shows his whole sourcing system as a 3D model.",
     "l3": "The Product Viewer lets shoppers turn a product around, instead of looking at flat photos.",
@@ -636,14 +637,15 @@
     "c1": "And that's the tour. If you'd like to work with Floyd, you can email him, or find him on Upwork and OnlineJobs.ph. Or just ask me anything."
   };
   // name, place, from, to. These also play by themselves while scrolling.
-  var STOPS = [["start", "years", -1, 0.078], ["y2016", "years", 0.09, 0.31], ["y2020", "years", 0.34, 0.55], ["y2022", "years", 0.58, 0.8], ["now", "split", 0.3, 0.9],
+  var STOPS = [["start", "years", -1, 0.085], ["y2016", "years", 0.1, 0.46], ["y2022", "years", 0.56, 0.79], ["now", "split", 0.3, 0.9],
     ["cc1", "ecommerce", 0.12, 0.285], ["cc2", "ecommerce", 0.31, 0.47]];
+  var NEXT = { y2016: "y2020" };      // same stop: this line follows by itself
   // On a tour the camera glides through these while the line plays
-  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.13, 0.25], y2020: ["years", 0.39, 0.5], y2022: ["years", 0.63, 0.75], now: ["split", 0.45, 0.76],
+  var STEPS = { start: ["years", 0.0, 0.05], y2016: ["years", 0.15, 0.27], y2020: ["years", 0.28, 0.4], y2022: ["years", 0.62, 0.74], now: ["split", 0.45, 0.76],
     cc1: ["ecommerce", 0.17, 0.26], cc2: ["ecommerce", 0.33, 0.44], e2: ["ecommerce", 0.573, 0.647], e3: ["ecommerce", 0.72, 0.76], e4: ["ecommerce", 0.82, 0.86], e5: ["ecommerce", 0.913, 0.947],
     a1: ["ai", 0.04, 0.076], a2: ["ai", 0.136, 0.184], a3: ["ai", 0.252, 0.3], a4: ["ai", 0.368, 0.416], a5: ["ai", 0.484, 0.532], a6: ["ai", 0.6, 0.648], av: ["ai", 0.74, 0.815], a7: ["ai", 0.905, 0.955],
-    v1: ["va", 0.17, 0.37], v2: ["va", 0.6, 0.82], l1: ["lab", 0.1, 0.21], l2: ["lab", 0.35, 0.44], l3: ["lab", 0.57, 0.67], l4: ["lab", 0.8, 0.9], c1: ["contact", 0.55, 0.9] };
-  var TOURS = { years: "start y2016 y2020 y2022 now", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2 e3 e4 e5", stores: "e3 e4 e5", automation: "a1 a2 a3 a4 a5 a6 av a7", va: "v1 v2", lab: "l1 l2 l3 l4" };
+    n1: ["va", 0.15, 0.36], n2: ["va", 0.5, 0.82], l1: ["lab", 0.1, 0.21], l2: ["lab", 0.35, 0.44], l3: ["lab", 0.57, 0.67], l4: ["lab", 0.8, 0.9], c1: ["contact", 0.55, 0.9] };
+  var TOURS = { years: "start y2016 y2020 y2022 now", amazon: "cc1 cc2 e2", ecommerce: "cc1 cc2 e2 e3 e4 e5", stores: "e3 e4 e5", automation: "a1 a2 a3 a4 a5 a6 av a7", va: "n1 n2", lab: "l1 l2 l3 l4" };
   TOURS.all = [TOURS.years, TOURS.ecommerce, TOURS.automation, TOURS.va, TOURS.lab, "c1"].join(" ");
   TOURS.projects = TOURS.map = TOURS.automation;
   TOURS.vapelyf = TOURS.baby = TOURS.edens = TOURS.stores;
@@ -772,6 +774,7 @@
     if (!story.on || chatting || talking || speaking || listening) { if (story.now) storyStop(); return; }
     // a line goes on until the next stop, but not into another part of the timeline
     if (story.now && ((here && here !== story.now && !story.said[here]) || STEPS[story.now][0] !== id && !(id === "split" && STEPS[story.now][0] === "years"))) storyStop();
+    if (here && story.said[here] && NEXT[here]) here = NEXT[here];
     if (!here || story.said[here] || story.now || now - story.since < 350) return;
     var ctx = getAudioCtx();
     if (ctx.state !== "running") {
@@ -2589,7 +2592,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=12#in";
+    frameBox.src = "timeline/index.html?v=13#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
@@ -2841,7 +2844,7 @@
     frameBox.contentWindow.focus();
   });
   function buddyStart() {
-    if (story.on) STOPS.slice(0, 5).forEach(function (s, i) { setTimeout(function () { if (inTimeline) storyLoad(s[0]); }, i * 1200); });
+    if (story.on) ["start", "y2016", "y2020", "y2022", "now"].forEach(function (n, i) { setTimeout(function () { if (inTimeline) storyLoad(n); }, i * 1200); });
     buddy.last = buddy.still = performance.now();
     if (!buddy.since) buddy.since = buddy.last;
     if (!buddy.on) { buddy.on = true; requestAnimationFrame(buddyFrame); }
