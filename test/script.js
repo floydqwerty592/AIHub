@@ -1584,6 +1584,38 @@
     if (i === 1) centerMonitor = m;
   });
 
+  // Middle screen: a real run of the sourcing system, playing over and over without sound.
+  // The chart stays on the screen until the video plays (or when it can't).
+  var runVideo = null;
+  function startRunVideo() {
+    if (runVideo || reduceMotion) return;
+    var v = runVideo = document.createElement("video");
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.preload = "auto";
+    v.addEventListener("playing", function () {
+      var t = new THREE.VideoTexture(v);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.generateMipmaps = true;                    // keeps the small picture sharp from the desk
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      monitorScreens[1].material.map = t;
+      monitorScreens[1].material.needsUpdate = true;
+    }, { once: true });
+    v.src = "images/sourcing-run.mp4?v=1";
+  }
+  // plays only while the desk is showing
+  function updateRunVideo() {
+    if (!runVideo) return;
+    var show = started && !inTimeline && !document.hidden;
+    if (show && runVideo.paused && !runVideo.asked) {
+      runVideo.asked = true;
+      var p = runVideo.play();
+      var later = function () { setTimeout(function () { runVideo.asked = false; }, 1500); };
+      if (p && p.then) p.then(function () { runVideo.asked = false; }, later); else later();
+    } else if (!show && !runVideo.paused) runVideo.pause();
+  }
+  setInterval(updateRunVideo, 400);
+
   // Soft blue light from the screens
   var screenLight = new THREE.PointLight(BLUE, 6, 6, 2);
   screenLight.position.set(0, 1.9, 0.4);
@@ -2574,6 +2606,7 @@
   // get it ready quietly once the desk is showing
   (function waitForDesk() {
     if (!started || (window.FloydIntro && window.FloydIntro.covering)) { setTimeout(waitForDesk, 400); return; }
+    startRunVideo();
     setTimeout(loadTimeline, 1500);
   })();
   function goIn() { loadTimeline(); if (deskFree()) diveGoal = 1; }
