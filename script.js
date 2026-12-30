@@ -1792,8 +1792,8 @@
     return p;
   }
 
-  var parcel = makeParcel(0.5);
-  floaters.push({ obj: parcel, amp: 0.05, speed: 0.8, phase: 0, spin: 0.25 });
+  var parcel = makeParcel(0.76);
+  floaters.push({ obj: parcel, amp: 0.09, speed: 0.8, phase: 0, spin: 0.25 });
 
   var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
 
@@ -2218,13 +2218,14 @@
     if (portrait) {
       orb.userData.base = V(0, 3.75, -0.3);
       parcel.userData.base = V(-1.75, 4.6, -0.2);
+      parcel.userData.baseScale = 0.9;
       vaHolo.userData.base = V(1.75, 6.7, -0.8);
       holo.userData.base = V(1.8, 5.12, -0.6);
       shopHolo.userData.base = V(1.9, 3.72, 0.1);
       view.homeLook.set(0, 3.45, 0);
     } else {
       orb.userData.base = V(0, 3.5, -0.3);
-      parcel.userData.base = V(-2.1, 1.48, 0.72);     // over the left end of the desk
+      parcel.userData.base = V(-3.6, 1.75, 0.45);     // placeParcel moves it into the empty space
       vaHolo.userData.base = V(3.4, 4.25, -1.3);
       holo.userData.base = V(3.1, 2.55, -0.7);
       shopHolo.userData.base = V(3.55, 1.05, 0.3);
@@ -2252,6 +2253,7 @@
     }
     refocus();
     placeTools(w, h, portrait);
+    if (!portrait) placeParcel(w, h);
     camera.updateProjectionMatrix();
   }
 
@@ -2266,6 +2268,7 @@
   }
 
   // Tools list: under the buttons, left of the desk. Fewest columns that fit; no room = a moving row at the bottom.
+  var portraitNow = function () { return window.innerWidth / window.innerHeight < 0.9; };
   var toolsBox = document.getElementById("tools");
   var toolsList = toolsBox.querySelector("ul");
   var toolsCopy = toolsList.cloneNode(true);     // makes the moving row endless
@@ -2281,11 +2284,43 @@
     var fits = false;
     document.body.classList.remove("tools-strip");
     toolsBox.style.top = top + "px";
-    for (var cols = 1; cols <= 3 && !fits && !portrait && !phone; cols++) {
-      toolsList.style.gridTemplateRows = "repeat(" + Math.ceil(toolsList.children.length / cols) + ", auto)";
+    // [columns, tight rows]. Tight rows also when that leaves the floating box more room.
+    [[1, 0], [2, 0], [2, 1], [3, 0], [3, 1]].forEach(function (o) {
+      if (portrait || phone || (fits && !(o[0] === 2 && o[1] && freeW - toolsBox.offsetWidth < 122))) return;
+      toolsBox.classList.toggle("tight", !!o[1]);
+      toolsList.style.gridTemplateRows = "repeat(" + Math.ceil(toolsList.children.length / o[0]) + ", auto)";
       fits = toolsBox.offsetWidth <= freeW && toolsBox.offsetHeight <= freeH;
-    }
+    });
     document.body.classList.toggle("tools-strip", !fits);
+  }
+
+  // The box floats in the empty space at the left: between the tools list and the desk,
+  // or under the list, or (when the tools are in the bottom row) under the buttons.
+  function placeParcel(w, h) {
+    var cam = homeCamera(w, h), z = 0.45;
+    var px = function (v) { v.project(cam); return (v.x * 0.5 + 0.5) * w; };
+    var left = hero.offsetLeft, listRight = left + toolsBox.offsetWidth;
+    var listBottom = hero.offsetTop + toolsBox.offsetTop + toolsBox.offsetHeight;
+    var deskLeft = px(V(-2.6, 1, 1.1));
+    var unit = px(V(-2.6, 1.75, z)) - px(V(-3.6, 1.75, z));     // pixels in one step of the scene
+    var full = 0.76 * unit, size, x, y;
+    if (document.body.classList.contains("tools-strip")) {
+      var top = hero.offsetTop + parseFloat(toolsBox.style.top) - 24, end = h - 50;
+      size = Math.min(full, (end - top - 44) / 1.2, (deskLeft - left) / 1.5);
+      x = (left + deskLeft) / 2;
+      y = (top + end) / 2 + 16;
+    } else if (deskLeft - listRight > 130) {                    // right beside the desk, well below the 3D Lab label
+      size = Math.min(full, (deskLeft - listRight) / 1.45);
+      x = Math.max((listRight + deskLeft) / 2, deskLeft - size * 1.05);
+      y = Math.max(h * 0.655, hero.offsetTop + parseFloat(toolsBox.style.top) - 24 + size * 1.05);
+    } else {
+      size = Math.min(full, (h - listBottom - 16) / 1.4);
+      x = left + toolsBox.offsetWidth / 2;
+      y = (listBottom + h) / 2 + 4;
+    }
+    parcel.userData.baseScale = Math.max(0.3, size / full);
+    var dir = V(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(cam).sub(cam.position);
+    parcel.userData.base.copy(cam.position).addScaledVector(dir, (z - cam.position.z) / dir.z);
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); });
 
@@ -2403,7 +2438,7 @@
     { section: "about", text: "Click to know more about me", obj: orb, y: 1.15, yPhone: -1.0, talk: true },
     { section: "ai", text: "AI Automation", obj: centerMonitor, y: 0.72, yPhone: -0.6 },
     { section: "run", text: "Click to expand", obj: centerMonitor, y: -0.86, yPhone: -1.02, run: true },
-    { section: "ecommerce", text: "E-commerce", obj: parcel, y: 0.5 },
+    { section: "ecommerce", text: "E-commerce", obj: parcel, y: 0.68 },
     { section: "va", text: "Virtual Assistant", obj: vaHolo, y: 0.6 },
     { section: "stores", text: "Shopify Stores I Built", obj: shopHolo, y: 0.72 },
     { section: "contact", text: "Contact", obj: envelope, y: 0.35 },
@@ -2451,7 +2486,11 @@
       // off screen, or where it would sit on the name block
       var visible = !currentSection && dive < 0.02 && ((!talking && !chatting) || def.talk) &&
                     tmpV.z < 1 && x > 20 && x < w - 20 && y > 70 && y < h - 10;
-      if (visible && heroBox && !def.talk && !def.free &&
+      if (visible && heroBox && def.obj === parcel && !portraitNow() && !document.body.classList.contains("tools-strip")) {
+        var list = toolsBox.getBoundingClientRect();
+        var btn = hero.querySelector(".hire").getBoundingClientRect();
+        if ((x < list.right + 60 && y < list.bottom + 34) || (x < btn.right + 56 && y < btn.bottom + 34)) visible = false;
+      } else if (visible && heroBox && !def.talk && !def.free &&
           x > heroBox.left - 60 && x < heroBox.right + 60 && y > heroBox.top - 10 && y < heroBox.bottom + (phone || document.body.classList.contains("has-home-demo") ? 30 : 90)) {
         visible = false;
       }

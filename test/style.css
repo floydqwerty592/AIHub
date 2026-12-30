@@ -1219,6 +1219,9 @@ a { color: inherit; }
 .tools li { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #dbe2ff; white-space: nowrap; }
 .tools svg { flex: none; width: 18px; height: 18px; }
 .tools i { font-style: normal; color: #7f8bc0; }
+.tools.tight ul { gap: 3px 14px; }
+.tools.tight li { font-size: 13px; line-height: 19px; }
+.tools.tight svg { width: 16px; height: 16px; }
 /* No room at the left: one moving row at the bottom */
 .tools-strip .tools {
   position: fixed; left: 0; right: 0; top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; padding: 0; overflow: hidden;
