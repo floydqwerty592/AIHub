@@ -1660,6 +1660,13 @@
   function updateRunVideo() {
     if (!runVideo) return;
     var show = started && !inTimeline && !document.hidden && !runOpen();
+    var showDemo = show && !currentSection && document.body.classList.contains("has-home-demo");
+    if (showDemo && homeDemoVideo.paused && !homeDemoVideo.asked) {
+      if (!homeDemoVideo.src) homeDemoVideo.src = "images/lead-holo.mp4?v=1";
+      homeDemoVideo.asked = true;
+      var d = homeDemoVideo.play();
+      if (d && d.catch) d.catch(function () { /* the picture stays */ });
+    } else if (!showDemo && homeDemoVideo.asked) { homeDemoVideo.pause(); homeDemoVideo.asked = false; }
     if (show && runVideo.paused && !runVideo.asked) {
       runVideo.asked = true;
       var p = runVideo.play();
@@ -2191,6 +2198,24 @@
   };
   var phone = false;
 
+  // The hologram video sits in the free space right of the 3D objects. No room = the small button shows instead.
+  var homeDemo = document.getElementById("home-demo");
+  var homeDemoVideo = homeDemo.querySelector("video");
+  function placeHomeDemo(w, portrait, tanH) {
+    var edge = 0;
+    [[vaHolo, 0.62, 70], [holo, 0.72, 0], [cart, 0.35, 0]].forEach(function (o) {
+      var p = o[0].userData.base;
+      var at = function (x) { return (0.5 + x / ((view.homeDist - p.z) * tanH) / 2) * w; };
+      edge = Math.max(edge, at(p.x + o[1]), at(p.x) + o[2]);
+    });
+    var free = w - edge - 44;                       // 20px left, 24px right
+    var room = !portrait && free >= 185;
+    var size = Math.min(430, free);
+    homeDemo.style.width = size + "px";
+    homeDemo.style.left = edge + 20 + Math.min(50, (free - size) / 2) + "px";
+    document.body.classList.toggle("has-home-demo", room);
+  }
+
   function layout() {
     var w = window.innerWidth, h = window.innerHeight;
     var aspect = w / h;
@@ -2231,6 +2256,7 @@
     var hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * aspect);
     var fitDist = halfWidth / Math.tan(hfov / 2) + 1.2;
     view.homeDist = Math.max(portrait ? 9.5 : 9, Math.min(fitDist, 17));
+    placeHomeDemo(w, portrait, Math.tan(hfov / 2));
 
     // On phones the name block sits at the top, so the scene moves a bit lower
     view.homeShiftY = portrait ? -h * 0.12 : -h * 0.03;
@@ -2413,7 +2439,7 @@
       var visible = !currentSection && dive < 0.02 && ((!talking && !chatting) || def.talk) &&
                     tmpV.z < 1 && x > 20 && x < w - 20 && y > 70 && y < h - 10;
       if (visible && heroBox && !def.talk && !def.free &&
-          x > heroBox.left - 60 && x < heroBox.right + 60 && y > heroBox.top - 10 && y < heroBox.bottom + 30) {
+          x > heroBox.left - 60 && x < heroBox.right + 60 && y > heroBox.top - 10 && y < heroBox.bottom + (phone || document.body.classList.contains("has-home-demo") ? 30 : 90)) {
         visible = false;
       }
       def.el.classList.toggle("hidden", !visible);

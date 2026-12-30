@@ -8,7 +8,7 @@
   <meta name="description" content="Floyd, E-commerce and AI Automation Specialist from Bataan, Philippines. Amazon product research, Shopify store builds, AI automation and virtual assistant work.">
   <meta name="theme-color" content="#05060f">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 
@@ -53,7 +53,22 @@
       <button type="button" class="tour-go" data-tour><i class="tour-aura" aria-hidden="true"></i><i class="tour-shine" aria-hidden="true"></i><i class="tour-spark a" aria-hidden="true"></i><i class="tour-spark b" aria-hidden="true"></i><i class="tour-spark c" aria-hidden="true"></i><i class="tour-spark d" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Give me a tour</button>
       <button type="button" class="hire" data-hire>Hire me</button>
     </div>
+    <!-- Small screens: this button takes the place of the hologram video -->
+    <button type="button" class="demo-pill" data-demo="lead">Watch my AI demo</button>
   </section>
+
+  <!-- Hologram video at the right of the desk. Click to play it big, with sound. -->
+  <button type="button" id="home-demo" class="home-demo" data-demo="lead" aria-label="Play the AI Lead Qualification Agent demo, 1 minute 22 seconds">
+    <span class="hd-screen">
+      <video muted loop playsinline preload="none" poster="images/lead-holo.jpg" tabindex="-1" aria-hidden="true"></video>
+      <i class="hd-lines"></i>
+      <span class="demo-play"></span>
+    </span>
+    <b>See my AI agent work</b>
+    <span class="hd-note">Lead form to Slack alert in about 10 seconds</span>
+    <i class="hd-beam"></i>
+    <span class="hd-base"><i></i><i></i><i></i></span>
+  </button>
 
   <!-- Pops out of the galaxy on hover: a projector with the two 3D samples -->
   <div id="lab-pop" class="lab-pop" aria-hidden="true">
@@ -523,6 +538,6 @@
   <!-- 3D: Three JS (plain script, works by double-clicking the file) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
   <script src="lab.js?v=22"></script>
-  <script src="script.js?v=23"></script>
+  <script src="script.js?v=24"></script>
 </body>
 </html>
