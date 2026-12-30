@@ -4580,7 +4580,7 @@ function Zf(){
       });
       cubes.instanceMatrix.needsUpdate=!0,cubes.instanceColor.needsUpdate=!0
     },
-    beats:[{a:.13,b:.4,tag:"AI Automation",h:"From messy",p:"Loose steps, repeated by hand every single day."},{a:.58,b:.92,tag:"AI Automation",h:"To sorted",p:"One n8n workflow that Floyd built. It checks prices by itself, every hour.",open:[["Hire Floyd","contact"],["More about AI","ai"]]}]}
+    beats:[{a:.13,b:.4,tag:"AI Automation",h:"From messy",p:"Loose steps, repeated by hand every single day."},{a:.58,b:.92,tag:"AI Automation",h:"To sorted",p:"One n8n workflow that Floyd built. It checks prices by itself, every hour.",open:[["Hire Floyd","contact"],["Watch a 1-minute demo","lead"],["More about AI","ai"]]}]}
 }
 /* The Amazon Command Center as a screen in the scene. Everything on it is demo data. */
 function ccScreen(){

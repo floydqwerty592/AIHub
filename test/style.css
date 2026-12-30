@@ -1152,6 +1152,20 @@ a { color: inherit; }
 .zoomable { cursor: zoom-in; transition: border-color 0.2s, transform 0.2s; }
 .zoomable:hover { border-color: var(--blue); transform: translateY(-2px); }
 
+/* ============ A project video: picture with a play button ============ */
+.demo-shot { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; }
+.demo-shot .shot { object-position: center; transition: border-color 0.2s; }
+.demo-shot:hover .shot { border-color: var(--blue); }
+.demo-shot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.demo-play {
+  position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+  border-radius: 50%; background: linear-gradient(90deg, #3a86f0, #9250f5); box-shadow: 0 6px 24px rgba(5, 6, 15, 0.45);
+  transition: transform 0.2s;
+}
+.demo-play::after { content: ""; position: absolute; left: 25px; top: 20px; border-left: 19px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+.demo-shot:hover .demo-play { transform: scale(1.08); }
+.demo-time { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 6px; font-size: 13px; color: #fff; background: rgba(5, 6, 15, 0.82); }
+
 /* ============ The run on the monitor, opened big ============ */
 .run-video {
   position: fixed;

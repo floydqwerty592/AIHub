@@ -124,10 +124,19 @@
   var runBox = document.getElementById("run-video");
   var runBig = runBox.querySelector("video");
   function runOpen() { return runBox.classList.contains("open"); }
-  function openRun(from) {
+  // Videos the player can show. "voice" = plays with sound
+  var DEMOS = {
+    run: { src: "images/sourcing-demo.mp4?v=1", poster: "images/sourcing-demo.jpg", name: "The sourcing system running" },
+    lead: { src: "images/lead-agent.mp4?v=1", poster: "images/lead-agent.jpg", name: "AI Lead Qualification Agent demo", voice: true }
+  };
+  function openRun(from, which) {
+    var demo = DEMOS[which] || DEMOS.run;
     var frame = runBox.querySelector(".run-frame");
-    runBig.poster = "images/sourcing-demo.jpg";
-    if (!runBig.src) runBig.src = "images/sourcing-demo.mp4?v=1";
+    runBig.poster = demo.poster;
+    if (runBig.getAttribute("src") !== demo.src) runBig.src = demo.src;
+    runBig.muted = !demo.voice;
+    runBox.setAttribute("aria-label", demo.name);
+    if (demo.voice) stopTalk();
     runBox.style.setProperty("--fx", (from ? from.x - window.innerWidth / 2 : 0) + "px");
     runBox.style.setProperty("--fy", (from ? from.y - window.innerHeight / 2 : 0) + "px");
     runBox.style.setProperty("--fs", from ? Math.max(0.05, from.w / frame.offsetWidth) : 0.6);
@@ -147,6 +156,12 @@
   }
   var onRunClose = function () {};
   runBox.addEventListener("click", function (e) { if (e.target !== runBig) closeRun(); });
+  document.querySelectorAll("[data-demo]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var r = b.getBoundingClientRect();
+      openRun({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }, b.getAttribute("data-demo"));
+    });
+  });
   document.querySelectorAll(".zoomable").forEach(function (img) {
     img.addEventListener("click", function () { openZoom(img); });
   });
@@ -2577,7 +2592,7 @@
   function loadTimeline() {
     if (timelineState !== "off") return;
     timelineState = "loading";
-    frameBox.src = "timeline/index.html?v=20#in";
+    frameBox.src = "timeline/index.html?v=21#in";
   }
   function deskFree() {
     return !inTimeline && !currentSection && !talking && !chatting && !lightbox.classList.contains("open") && !runOpen() &&
@@ -2630,12 +2645,12 @@
     else if (m.type === "at") { buddy.vel = m.vel; buddy.end = m.end; buddy.ex = m.x; buddy.ey = m.y; buddy.at = m.on; buddy.id = m.id; buddy.u = m.u; if (Math.abs(m.vel) > 0.05) buddy.still = performance.now(); }
     else if (m.type === "back" && m.esc && chatting) { tellTimeline({ type: "wake" }); closeChat(); }
     else if (m.type === "back") leaveTimeline(false);
-    else if (m.type === "open" && m.section === "run") {
+    else if (m.type === "open" && (m.section === "run" || m.section === "lead")) {
       tourPause();
       storyStop();
       tellTimeline({ type: "pause" });
       onRunClose = function () { onRunClose = function () {}; if (inTimeline) { tellTimeline({ type: "resume" }); frameBox.contentWindow.focus(); } };
-      openRun();
+      openRun(null, m.section);
     } else if (m.type === "open" && document.querySelector('.section[data-section="' + m.section + '"]')) {
       if (m.which) labWanted = m.which;
       openSection(m.section);
