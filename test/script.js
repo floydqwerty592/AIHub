@@ -431,7 +431,7 @@
       a: "You're welcome! If you'd like to work with Floyd, the Contact section is the best place to start." }
   ];
   var NO_ANSWER = "I'm not sure about that one. I can tell you about Floyd's Amazon work, Shopify stores, AI automations and experience, or you can ask him directly through Contact.";
-  var SECTION_NAMES = { about: "About me", projects: "Projects", stores: "Sample Stores", ecommerce: "E-commerce",
+  var SECTION_NAMES = { about: "About me", projects: "Projects", stores: "Shopify Stores", ecommerce: "E-commerce",
                         ai: "AI Automation", va: "Virtual Assistant", lab: "3D Lab", contact: "Contact" };
   // Friday as a guide: words -> a place on the timeline [stop, how far into it]. First match wins.
   var PLACES = [
@@ -1342,7 +1342,7 @@
     );
   }
 
-  // A thin rod between two points (used for the shopping cart)
+  // A thin rod between two points (used for the headset)
   var rodAxis = new THREE.Vector3(0, 1, 0);
   function rod(a, b, radius, material) {
     var dir = new THREE.Vector3().subVectors(b, a);
@@ -1776,8 +1776,6 @@
   /* ---------- Parcel boxes (E-commerce) ---------- */
   var cardboard = new THREE.MeshStandardMaterial({ color: 0xc98a4a, emissive: 0x4a2a10, emissiveIntensity: 0.6, roughness: 0.85, metalness: 0.05 });
   var tapeMat = new THREE.MeshStandardMaterial({ color: 0xe6cf9f, roughness: 0.6 });
-  var parcels = [];
-
   function makeParcel(size) {
     var p = new THREE.Group();
     var geo = new THREE.BoxGeometry(size, size * 0.8, size * 0.9);
@@ -1791,92 +1789,80 @@
     p.add(label);
     register("ecommerce", p, hitBox(size * 1.25, size * 1.1, size * 1.15));
     scene.add(p);
-    parcels.push(p);
     return p;
   }
 
-  var parcelSizes = [0.62, 0.48, 0.4];
-  parcelSizes.forEach(function (s, i) {
-    var p = makeParcel(s);
-    floaters.push({ obj: p, amp: 0.15, speed: 0.7 + i * 0.15, phase: i * 2.1, spin: 0.25 + i * 0.1 });
-  });
+  var parcel = makeParcel(0.5);
+  floaters.push({ obj: parcel, amp: 0.05, speed: 0.8, phase: 0, spin: 0.25 });
 
-  /* ---------- Shopping basket (Sample Stores) ---------- */
-  var cart = new THREE.Group();
-  var cartMat = new THREE.MeshStandardMaterial({
-    color: 0x9fc9ff, emissive: BLUE, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.3
-  });
   var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
-  var r = 0.018;
 
-  // Basket corners: top is wider than bottom
-  var t1 = V(-0.55, 0.55, -0.32), t2 = V(0.55, 0.55, -0.32), t3 = V(0.55, 0.55, 0.32), t4 = V(-0.55, 0.55, 0.32);
-  var b1 = V(-0.38, 0, -0.24), b2 = V(0.42, 0, -0.24), b3 = V(0.42, 0, 0.24), b4 = V(-0.38, 0, 0.24);
-  [[t1, t2], [t2, t3], [t3, t4], [t4, t1], [b1, b2], [b2, b3], [b3, b4], [b4, b1],
-   [t1, b1], [t2, b2], [t3, b3], [t4, b4]].forEach(function (pair) {
-    cart.add(rod(pair[0], pair[1], r, cartMat));
-  });
-
-  // Basket grid lines (front and back)
-  var gridPts = [];
-  for (var k = 1; k < 6; k++) {
-    var f = k / 6;
-    [[t1, b1, t2, b2], [t4, b4, t3, b3]].forEach(function (s) {
-      var top = new THREE.Vector3().lerpVectors(s[0], s[2], f);
-      var bot = new THREE.Vector3().lerpVectors(s[1], s[3], f);
-      gridPts.push(top, bot);
-    });
+  /* ---------- Shopify logo hologram (Shopify Stores I Built) ---------- */
+  var SHOP_BAG = "M15.337 23.979l7.216-1.561s-2.604-17.613-2.625-17.73c-.018-.116-.114-.192-.211-.192s-1.929-.136-1.929-.136-1.275-1.274-1.439-1.411c-.045-.037-.075-.057-.121-.074l-.914 21.104h.023zM11.71 11.305s-.81-.424-1.774-.424c-1.447 0-1.504.906-1.504 1.141 0 1.232 3.24 1.715 3.24 4.629 0 2.295-1.44 3.76-3.406 3.76-2.354 0-3.54-1.465-3.54-1.465l.646-2.086s1.245 1.066 2.28 1.066c.675 0 .975-.545.975-.932 0-1.619-2.654-1.694-2.654-4.359-.034-2.237 1.571-4.416 4.827-4.416 1.257 0 1.875.361 1.875.361l-.945 2.715-.02.01zM11.17.83c.136 0 .271.038.405.135-.984.465-2.064 1.639-2.508 3.992-.656.213-1.293.405-1.889.578C7.697 3.75 8.951.84 11.17.84V.83zm1.235 2.949v.135c-.754.232-1.583.484-2.394.736.466-1.777 1.333-2.645 2.085-2.971.193.501.309 1.176.309 2.1zm.539-2.234c.694.074 1.141.867 1.429 1.755-.349.114-.735.231-1.158.366v-.252c0-.752-.096-1.371-.271-1.871v.002zm2.992 1.289c-.02 0-.06.021-.078.021s-.289.075-.714.21c-.423-1.233-1.176-2.37-2.508-2.37h-.115C12.135.209 11.669 0 11.265 0 8.159 0 6.675 3.877 6.21 5.846c-1.194.365-2.063.636-2.16.674-.675.213-.694.232-.772.87-.075.462-1.83 14.063-1.83 14.063L15.009 24l.927-21.166z";
+  var SHOP_S = "M11.71 11.305s-.81-.424-1.774-.424c-1.447 0-1.504.906-1.504 1.141 0 1.232 3.24 1.715 3.24 4.629 0 2.295-1.44 3.76-3.406 3.76-2.354 0-3.54-1.465-3.54-1.465l.646-2.086s1.245 1.066 2.28 1.066c.675 0 .975-.545.975-.932 0-1.619-2.654-1.694-2.654-4.359-.034-2.237 1.571-4.416 4.827-4.416 1.257 0 1.875.361 1.875.361l-.945 2.715-.02.01z";
+  // The logo on a see-through sheet. edge = the plain copies behind the front one, which give it depth.
+  function makeShopSheet(edge) {
+    var size = isSmall ? 256 : 512;
+    var c = document.createElement("canvas");
+    c.width = c.height = size;
+    var g = c.getContext("2d");
+    g.scale(size / 26, size / 26);
+    g.translate(1, 1);
+    var s = new Path2D(SHOP_S), bag = new Path2D(SHOP_BAG);
+    if (!edge) { g.fillStyle = "#ffffff"; g.fill(s); }
+    g.fillStyle = edge ? "#3f8f2f" : "#8fd657";
+    g.fill(bag);
+    // thin hologram lines
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = "rgba(0, 0, 0, 0.32)";
+    for (var y = 0; y < 24; y += 0.6) g.fillRect(-1, y, 26, 0.2);
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
   }
-  for (var h = 1; h < 3; h++) {
-    var hf = h / 3;
-    var pairs = [[t1, b1, t2, b2], [t4, b4, t3, b3], [t1, b1, t4, b4], [t2, b2, t3, b3]];
-    pairs.forEach(function (s) {
-      gridPts.push(new THREE.Vector3().lerpVectors(s[0], s[1], hf), new THREE.Vector3().lerpVectors(s[2], s[3], hf));
-    });
-  }
-  cart.add(new THREE.LineSegments(
-    new THREE.BufferGeometry().setFromPoints(gridPts),
-    new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.7 })
-  ));
-
-  // Handle
-  cart.add(rod(t1, V(-0.78, 0.82, -0.32), r, cartMat));
-  cart.add(rod(t4, V(-0.78, 0.82, 0.32), r, cartMat));
-  cart.add(rod(V(-0.78, 0.82, -0.36), V(-0.78, 0.82, 0.36), r * 1.6,
-    new THREE.MeshStandardMaterial({ color: PURPLE, emissive: PURPLE, emissiveIntensity: 1 })));
-
-  // Base and wheels
-  cart.add(rod(b1, V(-0.4, -0.22, -0.24), r, cartMat));
-  cart.add(rod(b4, V(-0.4, -0.22, 0.24), r, cartMat));
-  cart.add(rod(b2, V(0.4, -0.22, -0.24), r, cartMat));
-  cart.add(rod(b3, V(0.4, -0.22, 0.24), r, cartMat));
-  var wheelMat = new THREE.MeshStandardMaterial({ color: 0x111326, emissive: PURPLE, emissiveIntensity: 0.4 });
-  [[-0.4, -0.24], [-0.4, 0.24], [0.4, -0.24], [0.4, 0.24]].forEach(function (w) {
-    var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.025, 6, 16), wheelMat);
-    wheel.position.set(w[0], -0.28, w[1]);
-    cart.add(wheel);
+  var SHOP_GREEN = 0x95e06a;
+  var shopHolo = new THREE.Group();
+  var shopGeo = new THREE.PlaneGeometry(1.05, 1.05);
+  var shopFace = new THREE.MeshBasicMaterial({
+    map: makeShopSheet(false), transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
   });
+  var shopEdge = new THREE.MeshBasicMaterial({
+    map: makeShopSheet(true), transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+  for (var layer = 6; layer >= 0; layer--) {
+    var sheet = new THREE.Mesh(shopGeo, layer ? shopEdge : shopFace);
+    sheet.position.set(0, 0.1, -layer * 0.016);
+    sheet.renderOrder = 7 - layer;
+    shopHolo.add(sheet);
+  }
+  var shopGlow = makeGlow(SHOP_GREEN, 2.2, 0.28);
+  shopGlow.position.set(0, 0.1, -0.2);
+  shopHolo.add(shopGlow);
 
-  // A small parcel inside the cart
-  var miniGeo = new THREE.BoxGeometry(0.34, 0.26, 0.3);
-  var mini = new THREE.Mesh(miniGeo, cardboard);
-  mini.position.set(0.05, 0.2, 0);
-  mini.rotation.y = 0.3;
-  cart.add(mini);
-  var miniEdge = glowEdges(miniGeo, BLUE, 0.7);
-  miniEdge.position.copy(mini.position);
-  miniEdge.rotation.copy(mini.rotation);
-  cart.add(miniEdge);
+  // Projector underneath, same as the Projects screen
+  var shopProjector = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 20), darker);
+  shopProjector.position.y = -0.8;
+  shopHolo.add(shopProjector);
+  var shopRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 32), new THREE.MeshBasicMaterial({ color: SHOP_GREEN }));
+  shopRing.rotation.x = Math.PI / 2;
+  shopRing.position.y = -0.77;
+  shopHolo.add(shopRing);
+  var shopBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.13, 0.34, 24, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: SHOP_GREEN, transparent: true, opacity: 0.14,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  shopBeam.position.y = -0.59;
+  shopHolo.add(shopBeam);
 
-  var cartGlow = makeGlow(BLUE, 2.4, 0.3);
-  cartGlow.position.y = 0.25;
-  cart.add(cartGlow);
-
-  var cartHit = hitBox(1.6, 1.3, 0.9);
-  cartHit.position.set(-0.1, 0.3, 0);
-  register("stores", cart, cartHit);
-  scene.add(cart);
-  floaters.push({ obj: cart, amp: 0.13, speed: 0.75, phase: 1.3, spin: 0, sway: 0.25 });
+  var shopHit = hitBox(1.1, 1.5, 0.7);
+  shopHit.position.y = -0.1;
+  register("stores", shopHolo, shopHit);
+  scene.add(shopHolo);
+  floaters.push({ obj: shopHolo, amp: 0.08, speed: 0.75, phase: 1.3, spin: 0 });
 
   /* ---------- Envelope (Contact) ---------- */
   var envelope = new THREE.Group();
@@ -2092,10 +2078,10 @@
      ========================================================= */
   var glowSetup = {
     about:     { groups: [orb], color: 0x6a5cff, size: 4.6, strength: 0.75 },
-    ecommerce: { groups: parcels, color: BLUE, size: 2.2, strength: 0.7 },
+    ecommerce: { groups: [parcel], color: BLUE, size: 2.2, strength: 0.7 },
     ai:        { groups: groups.ai, color: BLUE, size: 3.4, strength: 0.45 },
     va:        { groups: [vaHolo], color: BLUE, size: 2.6, strength: 0.65 },
-    stores:    { groups: [cart], color: BLUE, size: 3.6, strength: 0.6 },
+    stores:    { groups: [shopHolo], color: SHOP_GREEN, size: 3.0, strength: 0.5 },
     contact:   { groups: [envelope], color: PURPLE, size: 1.9, strength: 0.85 },
     projects:  { groups: [holo], color: CYAN, size: 3.4, strength: 0.5 }
   };
@@ -2203,7 +2189,7 @@
   var homeDemoVideo = homeDemo.querySelector("video");
   function placeHomeDemo(w, portrait, tanH) {
     var edge = 0;
-    [[vaHolo, 0.62, 70], [holo, 0.72, 0], [cart, 0.35, 0]].forEach(function (o) {
+    [[vaHolo, 0.62, 70], [holo, 0.72, 0], [shopHolo, 0.45, 82]].forEach(function (o) {
       var p = o[0].userData.base;
       var at = function (x) { return (0.5 + x / ((view.homeDist - p.z) * tanH) / 2) * w; };
       edge = Math.max(edge, at(p.x + o[1]), at(p.x) + o[2]);
@@ -2223,7 +2209,7 @@
     phone = w <= 760;
     holo.userData.baseScale = portrait ? 0.62 : 0.8;
     vaHolo.userData.baseScale = portrait ? 0.72 : 0.9;
-    cart.userData.baseScale = portrait ? 0.7 : 0.85;
+    shopHolo.userData.baseScale = portrait ? 0.72 : 0.9;
 
     camera.fov = portrait ? 55 : 42;
     camera.aspect = aspect;
@@ -2231,21 +2217,17 @@
     // Where things float
     if (portrait) {
       orb.userData.base = V(0, 3.75, -0.3);
-      parcels[0].userData.base = V(-1.55, 4.75, -0.2);
-      parcels[1].userData.base = V(-2.2, 3.95, 0.4);
-      parcels[2].userData.base = V(-1.15, 5.45, -0.6);
+      parcel.userData.base = V(-1.75, 4.6, -0.2);
       vaHolo.userData.base = V(1.75, 6.7, -0.8);
       holo.userData.base = V(1.8, 5.12, -0.6);
-      cart.userData.base = V(2.0, 3.58, 0.1);
+      shopHolo.userData.base = V(1.9, 3.72, 0.1);
       view.homeLook.set(0, 3.45, 0);
     } else {
       orb.userData.base = V(0, 3.5, -0.3);
-      parcels[0].userData.base = V(-3.6, 1.75, 0.45);
-      parcels[1].userData.base = V(-4.15, 0.95, 1.1);
-      parcels[2].userData.base = V(-2.8, 2.45, -0.45);
+      parcel.userData.base = V(-2.1, 1.48, 0.72);     // over the left end of the desk
       vaHolo.userData.base = V(3.4, 4.25, -1.3);
       holo.userData.base = V(3.1, 2.55, -0.7);
-      cart.userData.base = V(3.5, 0.95, 0.5);
+      shopHolo.userData.base = V(3.55, 1.05, 0.3);
       view.homeLook.set(0, 2.2, 0);
     }
     envelope.userData.base = V(1.35, 1.13, 0.55);
@@ -2259,7 +2241,7 @@
     placeHomeDemo(w, portrait, Math.tan(hfov / 2));
 
     // On phones the name block sits at the top, so the scene moves a bit lower
-    view.homeShiftY = portrait ? -h * 0.12 : -h * 0.03;
+    view.homeShiftY = portrait ? -h * (phone ? 0.108 : 0.12) : -h * 0.03;
 
     renderer.setSize(w, h);
     fridayMat.uniforms.uScale.value = renderer.domElement.height / 2;
@@ -2269,8 +2251,43 @@
       placeGalaxy(portrait);
     }
     refocus();
+    placeTools(w, h, portrait);
     camera.updateProjectionMatrix();
   }
+
+  // The camera at its home spot, whatever it is doing now
+  function homeCamera(w, h) {
+    var cam = camera.clone();
+    cam.position.set(view.homeLook.x, view.homeLook.y + Math.sin(0.2) * view.homeDist, view.homeLook.z + Math.cos(0.2) * view.homeDist);
+    cam.lookAt(view.homeLook);
+    cam.setViewOffset(w, h, 0, view.homeShiftY, w, h);
+    cam.updateMatrixWorld();
+    return cam;
+  }
+
+  // Tools list: under the buttons, left of the desk. Fewest columns that fit; no room = a moving row at the bottom.
+  var toolsBox = document.getElementById("tools");
+  var toolsList = toolsBox.querySelector("ul");
+  var toolsCopy = toolsList.cloneNode(true);     // makes the moving row endless
+  toolsCopy.setAttribute("aria-hidden", "true");
+  toolsList.parentNode.appendChild(toolsCopy);
+  function placeTools(w, h, portrait) {
+    var act = hero.querySelector(".hero-act"), pill = hero.querySelector(".demo-pill");
+    var under = pill.offsetHeight ? pill : act;
+    var top = under.offsetTop + under.offsetHeight + 24;
+    var freeH = h - hero.offsetTop - top - 18;
+    var desk = V(-2.6, 1, 1.1).project(homeCamera(w, h));
+    var freeW = (desk.x * 0.5 + 0.5) * w - hero.offsetLeft - 8;
+    var fits = false;
+    document.body.classList.remove("tools-strip");
+    toolsBox.style.top = top + "px";
+    for (var cols = 1; cols <= 3 && !fits && !portrait && !phone; cols++) {
+      toolsList.style.gridTemplateRows = "repeat(" + Math.ceil(toolsList.children.length / cols) + ", auto)";
+      fits = toolsBox.offsetWidth <= freeW && toolsBox.offsetHeight <= freeH;
+    }
+    document.body.classList.toggle("tools-strip", !fits);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); });
 
   // The galaxy sits in the empty space between the name block and the orb
   function placeGalaxy(portrait) {
@@ -2289,11 +2306,7 @@
     var cy = Math.max(178, h * 0.235);
     if (free < 120) { rad = 44; cx = w / 2 - 125 - rad - 12; cy = 132; }   // small window: beside the name
     // turn that spot on the screen into a spot in the scene
-    var cam = camera.clone();
-    cam.position.set(view.homeLook.x, view.homeLook.y + Math.sin(0.2) * view.homeDist, view.homeLook.z + Math.cos(0.2) * view.homeDist);
-    cam.lookAt(view.homeLook);
-    cam.setViewOffset(w, h, 0, view.homeShiftY, w, h);
-    cam.updateMatrixWorld();
+    var cam = homeCamera(w, h);
     var dir = V(cx / w * 2 - 1, 1 - cy / h * 2, 0.5).unproject(cam).sub(cam.position);
     g.base.copy(cam.position).addScaledVector(dir, (-1 - cam.position.z) / dir.z);
     var edge = g.base.clone().add(V(1, 0, 0)).project(cam);
@@ -2304,9 +2317,9 @@
   var focusPoint = {
     about: function () { return orb.userData.base.clone(); },
     ai: function () { return centerMonitor.position.clone(); },
-    ecommerce: function () { return parcels[0].userData.base.clone(); },
+    ecommerce: function () { return parcel.userData.base.clone(); },
     va: function () { return goldOrb.userData.base.clone(); },
-    stores: function () { return cart.userData.base.clone().add(V(0, 0.2, 0)); },
+    stores: function () { return shopHolo.userData.base.clone(); },
     contact: function () { return envelope.userData.base.clone().add(V(0, 0.2, 0)); },
     projects: function () { return holo.userData.base.clone().add(V(0, -0.2, 0)); },
     lab: function () { return lab ? lab.look.clone() : view.homeLook.clone(); }
@@ -2390,9 +2403,9 @@
     { section: "about", text: "Click to know more about me", obj: orb, y: 1.15, yPhone: -1.0, talk: true },
     { section: "ai", text: "AI Automation", obj: centerMonitor, y: 0.72, yPhone: -0.6 },
     { section: "run", text: "Click to expand", obj: centerMonitor, y: -0.86, yPhone: -1.02, run: true },
-    { section: "ecommerce", text: "E-commerce", obj: function () { return parcels[0]; }, y: 0.62 },
+    { section: "ecommerce", text: "E-commerce", obj: parcel, y: 0.5 },
     { section: "va", text: "Virtual Assistant", obj: vaHolo, y: 0.6 },
-    { section: "stores", text: "Sample Stores", obj: cart, y: 0.85 },
+    { section: "stores", text: "Shopify Stores I Built", obj: shopHolo, y: 0.72 },
     { section: "contact", text: "Contact", obj: envelope, y: 0.35 },
     { section: "projects", text: "Projects", obj: holo, y: 0.72 }
   ];
@@ -3020,7 +3033,6 @@
       halos[name].forEach(function (s) { s.material.opacity = o; });
     });
     cardboard.emissiveIntensity = 0.6 + glowLevel.ecommerce * 0.9;
-    cartMat.emissiveIntensity = 0.7 + glowLevel.stores * 1.1;
     envGlow.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.15 + glowLevel.contact * 0.4;
     monitorScreens.forEach(function (scr) { scr.material.color.setScalar(1 + glowLevel.ai * 0.35); });
 
@@ -3084,6 +3096,9 @@
     holo.rotation.y = -0.35 + Math.sin(t * 0.3) * 0.12;
     vaHolo.rotation.y = -0.45 + Math.sin(t * 0.35) * 0.15;
     vaFill.opacity = 0.2 + Math.sin(t * 6) * 0.03 + (Math.sin(t * 19 + 1) > 0.97 ? -0.12 : 0);
+    shopHolo.rotation.y = -0.3 + Math.sin(t * 0.4 + 2) * 0.32;
+    shopFace.opacity = 0.7 + glowLevel.stores * 0.25 + Math.sin(t * 5) * 0.03 + (Math.sin(t * 17 + 2) > 0.975 ? -0.22 : 0);
+    shopBeam.material.opacity = 0.13 + Math.sin(t * 2 + 2) * 0.03;
     vaBeam.material.opacity = 0.1 + Math.sin(t * 2 + 1) * 0.03;
     holoScreen.material.opacity = 0.82 + Math.sin(t * 7) * 0.04 + (Math.sin(t * 23) > 0.97 ? -0.25 : 0);
     beam.material.opacity = 0.1 + Math.sin(t * 2) * 0.03;
