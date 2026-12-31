@@ -227,7 +227,7 @@
       audioOk = isFinite(introAudio.duration) && introAudio.duration > 0;
     });
     introAudio.addEventListener("error", function () { audioOk = false; });
-    introAudio.src = "images/intro.mp3";
+    introAudio.src = "images/intro.mp3?v=2";
   } catch (err) { introAudio = null; }
 
   // Browser voice: pick a natural-sounding English voice if there is one
@@ -668,7 +668,7 @@
       if (!r.ok) throw new Error("no sound");
       return r.arrayBuffer().then(function (d) { return new Promise(function (ok, no) { getAudioCtx().decodeAudioData(d, ok, no); }); });
     };
-    story.sound[name] = fetch("images/story-" + name + ".mp3?v=21").then(decode).catch(function () {
+    story.sound[name] = fetch("images/story-" + name + ".mp3?v=22").then(decode).catch(function () {
       if (!FRIDAY_URL) throw new Error("no server");
       var ask = function () { return fetch(FRIDAY_URL + "/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: STORY[name] }) }); };
       if (!window.caches) return ask().then(decode);
